@@ -62,23 +62,13 @@
 //   and a safe range. The fitted defaults are what make it sound like the IR.
 //
 // BUILD NOTE
-//   The sketch forces full-speed compiling itself (#pragma below), so the Tools -> Optimize menu doesn't matter.
-//   CPU (estimated from an emulated ARM build: instructions + a cache model, not timed on a pedal):
-//     about 2,800 instructions per sample with the knobs at rest, about 3,550 while turning Size with Cloud and Ouija on
-//     (the budget is ~8,300 cycles per sample at the Daisy's 400 MHz; real cycles run higher than instructions).
-//   To see the real number on your pedal: set CPU_PRINT = true (TWEAK ZONE) and watch the USB serial monitor.
-//   Speed tricks used (none change the sound unless noted):
-//     - The grain buffer and the input history sit in fast internal RAM.
-//     - Leave the D2 RAM section and the chip's memory setup alone: DaisyDuino keeps the audio
-//       DMA buffers there, uncached. Touching it garbles the audio (crushed, aliased sound).
-//     - Network modulation targets are worked out every MOD_STEP samples; reads glide in between.
-//     - The grain cloud stops computing when Cloud is off and faded out.
-//     - KNOB_DEADBAND ignores pot wobble, so resting knobs cost nothing.
-//     - The Ouija board (SWITCH_1) costs ~130 instructions per sample when on, nothing once off and faded,
-//       and holds still while Size/Predelay glide (the costly moment).
-//     - While Size/Predelay glide, each echo's read point moves in 16.16 fixed point (no float->int per echo).
-//     - EARLY_TAP_MIN_GAIN skips the 25 quietest of the 128 echoes (small tone change; 0 = all).
-//   The 24 network lines are spaced apart in SDRAM so they don't keep pushing each other out of the cache.
+//   The Tools -> Optimize menu doesn't matter: the #pragma below compiles this sketch at full speed.
+//   CPU (estimated from an emulated ARM build, not timed on a pedal): ~2,800 instructions per sample at
+//   rest, ~3,550 while turning Size with Cloud and Ouija on, out of ~8,300 cycles per sample at 400 MHz.
+//   Real load: set CPU_PRINT = true and watch the USB serial monitor (keep the peak under ~80%).
+//   Memory: network lines in SDRAM; input history and grain buffer in internal RAM. Leave the D2 RAM
+//   section and the chip's memory setup alone: DaisyDuino keeps the audio DMA buffers there, uncached,
+//   and disturbing them garbles the audio.
 //   Latency: 1 ms (the output limiter looks ahead).
 //   Knobs: if full CW doesn't reach the end of a range, see KNOB_FULL_SCALE in the TWEAK ZONE.
 // =============================================================================
@@ -110,7 +100,7 @@ const float PREDELAY_MAX_MS   = 150.0f;   // ms at full KNOB_6. Safe 0..250
 
 // --- 2 Early taps --------------------------------------------------------------
 const float EARLY_MAX_GAIN    = 2.0f;     // x linear at full KNOB_5 (noon = 1x = as measured). Safe 1..4
-const float EARLY_TAP_MIN_GAIN = 0.35f;   // CPU saver: skip echoes quieter than this (drops 25 of 128 taps, 0.2 dB of echo energy). 0 = all. Safe 0..0.4
+const float EARLY_TAP_MIN_GAIN = 0.35f;   // CPU saver: skip echoes quieter than this (0.35 drops 25 of 128). 0 = all. Safe 0..0.4
 
 // --- 4 Networks: fitted to the IR (decay in seconds, low = bass/mids, high = top end)
 const float BLOOM_DECAY_S     = 1.47f;    // s. The swell. Safe 0.3..5
@@ -132,7 +122,7 @@ const float MOD_DEPTH_MS      = 1.5f;     // ms. Slow wobble that keeps long tai
 const float DRIFT_DEPTH_MS    = 3.0f;     // ms. SWITCH_1 ON. Safe 1.5..3 (buffer limit)
 const float MOD_RATE_HZ       = 0.14f;    // Hz, slowest line. Safe 0.05..0.5
 const float MOD_RATE_STEP_HZ  = 0.062f;   // Hz added per line. Safe 0.02..0.1
-const int   MOD_STEP          = 16;       // samples between modulation updates (CPU saver). Power of two, safe 4..32
+const int   MOD_STEP          = 16;       // samples between modulation / Ouija updates (reads glide in between). Power of two, safe 4..32
 const float FREEZE_GAIN       = 0.99999f; // loop gain when frozen. Keep < 1.0
 const float FREEZE_FADE_MS    = 150.0f;   // ms. Glide into / out of freeze (input fade + loop gain). Safe 50..500
 
@@ -188,13 +178,12 @@ const float OUIJA_GRAIN_LEAN   = 0.5f;    // most grains YES/NO will turn around
 const float OUIJA_LEAN_FADE_MS = 4000.0f; // ms. How long a YES/NO lean lingers. Safe 1000..10000
 const int   OUIJA_FLICK_MS     = 40;      // ms LED_1 blinks off (or on, in bypass) when a letter is crossed. Safe 10..150
 
-// --- Knob calibration ------------------------------------------------------------------
+// --- Knobs and USB readouts ---------------------------------------------------------------
 const float KNOB_FULL_SCALE   = 0.75f;    // raw reading (0..1) your pots reach at full CW. 1.0 = no correction. Safe 0.5..1
 const bool  KNOB_CAL_PRINT    = false;    // true: print raw knob readings over USB 4x a second (Tools -> USB support -> CDC),
                                           // turn each knob fully CW and put the highest number in KNOB_FULL_SCALE
-const bool  CPU_PRINT         = false;    // true: print audio CPU load over USB 4x a second (average and peak, % of the
-                                          // time budget per block). Keep peak under ~80%. Same USB setting as above
-const float KNOB_DEADBAND     = 0.005f;   // ignore knob wobble smaller than this (0..1 scale). Saves CPU when knobs rest. Safe 0..0.01
+const bool  CPU_PRINT         = false;    // true: print audio CPU load (average and peak %) over USB 4x a second. Same USB setting
+const float KNOB_DEADBAND     = 0.005f;   // ignore pot wobble smaller than this (0..1), so resting knobs cost nothing. Safe 0..0.01
 
 // --- Feel -------------------------------------------------------------------------------
 const float KNOB_GLIDE_MS     = 20.0f;    // ms. Mix / Early / Tone follow speed. Safe 5..100
@@ -271,15 +260,15 @@ const int BODY_LENS[LINES]  = {2203, 2711, 3299, 3917, 4637, 5413, 6301, 7253};
 const int LONG_LENS[LINES]  = {2503, 3001, 3607, 4253, 5003, 5807, 6703, 7717};
 
 // =============================================================================
-// MEMORY (the network lines live in SDRAM, the grain buffer in internal RAM; all buffers are cleared in setup())
+// MEMORY (all buffers are cleared in setup())
 // =============================================================================
 const int HIST_LEN = 65536;   // input history: 1.36 s (taps x size + predelay). Must stay 65536 (16.16 read points)
 const int ER_LEN   = 4096;    // early-reflection history for network predelays: 85 ms
 const int LINE_LEN = 16384;   // per network line: 341 ms
-float hist_mem[HIST_LEN + 1];             // internal RAM on purpose: 128 taps read it every sample, SDRAM is too slow
+float hist_mem[HIST_LEN + 1];             // internal RAM: the taps read it every sample. +1 = guard copy of sample 0
 const int LINE_PAD = 40;      // 160 bytes between lines so the 24 lines don't fight over the same cache slots (first 3 = guard copy)
 float DSY_SDRAM_BSS line_mem[3][LINES][LINE_LEN + LINE_PAD];
-const int GRAIN_LEN = 32768;  // grain source: 0.68 s, in fast internal RAM (D1). Not in D2: that's where the audio DMA buffers live
+const int GRAIN_LEN = 32768;  // grain source: 0.68 s, internal RAM
 const int GRAIN_VOICES = 8;
 float grain_mem[GRAIN_LEN];
 float er_mem[ER_LEN];
@@ -291,6 +280,8 @@ float sample_rate = 48000.0f;
 
 // time in ms -> one-pole smoothing coefficient (for fonepole), at a given update rate
 float CoefFromMs(float ms, float rate) { return 1.0f / (ms * 0.001f * rate); }
+// xorshift random number in 0..1; each user keeps its own seed
+float XorRand(uint32_t &r) { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return (float)(r & 0xFFFFFFu) / 16777216.0f; }
 float DbToGain(float db) { return powf(10.0f, db * 0.05f); }
 // 10^x for x <= 0, float only (powf goes through slow software doubles on this chip). Error ~1e-7
 float FastPow10(float x) {
@@ -387,10 +378,10 @@ void PickTaps() {
   taps_on_n = 0;
   for (int t = 0; t < NUM_TAPS; t++) if (fabsf(TAPS[t].gain) >= EARLY_TAP_MIN_GAIN) taps_on[taps_on_n++] = TAPS[t];
 }
-//   Runs once per block, tap by tap (the history for the whole block is written first). Same math and
-//   the same summation order as one sample at a time, but each tap reads one tidy run of memory.
+//   Runs once per block, tap by tap (the block's history is written first), so each tap reads one tidy
+//   run of memory. Two paths: Size/Predelay still (fixed read points) and gliding (sliding read points).
 struct EarlyTaps {
-  // one tap over the block (used while knobs move, near the buffer wrap, and for leftovers)
+  // one tap over the block, exact per-sample math (near the buffer wrap, and the last taps that don't fill a group of 4)
   void OneTap(const Ring &h, const float *pre, const float *size, int w0, float *out, int n_smp, int t, bool steady) const {
     const float *buf = h.buf; const int mask = h.mask;
     const float g = taps_on[t].gain, tp = taps_on[t].pos;
@@ -419,7 +410,7 @@ struct EarlyTaps {
     const bool steady = pre[0] == pre[n_smp - 1] && size[0] == size[n_smp - 1];
     int t = 0;
     if (steady) {
-      // 4 taps per pass (the per-sample sum still adds them in tap order, so the result is identical)
+      // 4 taps per pass
       for (; t + 4 <= taps_on_n; t += 4) {
         const float *p[4]; float g[4], f[4]; bool ok = true;
         for (int k = 0; k < 4; k++) {
@@ -513,8 +504,8 @@ struct Fdn {
       lfo_c[i] = cosf(ph); lfo_s[i] = sinf(ph); rot_c[i] = cosf(wr); rot_s[i] = sinf(wr);
     }
   }
-  // Recompute line lengths and decay filters (every 16 samples, only when something moved)
-  //   coefs = false: lengths only (cheap); the decay filters are refreshed on the calls with coefs = true
+  // Every MOD_STEP samples, only when Size or Decay moved: line lengths, and the decay filters when coefs = true
+  //   (the callback hands coefs to one network per step, to spread the cost)
   void Update(float size, float decay_x, bool coefs) {
     if (fabsf(size - set_size) < 1e-5f && fabsf(decay_x - set_x) < 1e-4f) return;
     for (int i = 0; i < LINES; i++) len[i] = (float)base_len[i] * size;
@@ -589,12 +580,12 @@ struct FdnEq {
 
 // 6 Tone: fixed split at TONE_SHELF_HZ, only the top band's gain moves (click-free while turning)
 struct ToneTilt {
-  float hp_coef = 0.3f, lp = 0.0f, gain = 1.0f, target = 1.0f, glide = 0.002f;
-  void Init() { hp_coef = 1.0f - expf(-2.0f * PI_F * TONE_SHELF_HZ / sample_rate); glide = CoefFromMs(KNOB_GLIDE_MS, sample_rate); }
+  float split = 0.3f, lp = 0.0f, gain = 1.0f, target = 1.0f, glide = 0.002f;
+  void Init() { split = 1.0f - expf(-2.0f * PI_F * TONE_SHELF_HZ / sample_rate); glide = CoefFromMs(KNOB_GLIDE_MS, sample_rate); }
   void SetDb(float db) { target = DbToGain(db); }
   float Process(float x) {
     fonepole(gain, target, glide);
-    lp += hp_coef * (x - lp);                 // low band
+    lp += split * (x - lp);                   // low band
     return lp + gain * (x - lp);              // low + gain * high = first-order shelf
   }
 };
@@ -654,7 +645,7 @@ struct GrainCloud {
   Ring ring; Grain g[GRAIN_VOICES]; ShelfEq lowpass;
   float timer = 0.0f, norm = 1.0f, lean = 0.0f; uint32_t rng = 22222u; int flip = 0;   // lean: Ouija YES (+) / NO (-)
   void Init() { ring.Init(grain_mem, GRAIN_LEN); norm = 1.0f / sqrtf(GRAIN_OVERLAP * 0.533f); lowpass.Pass(false, CLOUD_LOWPASS_HZ); }
-  float Rand() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float)(rng & 0xFFFFFFu) / 16777216.0f; }
+  float Rand() { return XorRand(rng); }
   void Spawn(int mode, float len) {
     int v = -1;
     for (int k = 0; k < GRAIN_VOICES; k++) if (!g[k].on) { v = k; break; }
@@ -720,7 +711,7 @@ struct Ouija {
     lean_c = expf(-dt / (OUIJA_LEAN_FADE_MS * 0.001f));
     nudge_smp = OUIJA_NUDGE_MS * 0.001f * rate;
   }
-  float Rand() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float)(rng & 0xFFFFFFu) / 16777216.0f; }
+  float Rand() { return XorRand(rng); }
   // every sample (only while on): a dark and a bright level follower
   void Listen(float x) {
     lp += split * (x - lp);
@@ -753,8 +744,10 @@ struct Ouija {
         const float dx = px - cx[k], dy = py - cy[k], d2 = dx * dx + dy * dy;
         if (d2 < best) { best = d2; hit = k; }
       }
-      if (hit != on_char && hit >= 0 && hit < 26) { letter[hit] = fmaxf(letter[hit], 0.6f); flick = true; }   // passing touch
-      if (hit >= 0 && hit < 26) letter[hit] = fminf(1.0f, letter[hit] + dt * 0.5f);                          // lingering
+      if (hit >= 0 && hit < 26) {                                                       // a letter
+        if (hit != on_char) { letter[hit] = fmaxf(letter[hit], 0.6f); flick = true; }  // just arrived: a touch
+        letter[hit] = fminf(1.0f, letter[hit] + dt * 0.5f);                             // staying: it grows
+      }
       if (hit == 26) lean += (1.0f - lean) * 0.01f;                                                          // YES
       if (hit == 27) lean += (-1.0f - lean) * 0.01f;                                                         // NO
       on_char = hit;
@@ -808,7 +801,7 @@ Ouija ouija;
 // CONTROLS: knob/switch -> parameter targets
 // =============================================================================
 DaisyHardware hw;
-Switch footswitch_1, footswitch_2, switch_1, switch_2, switch_3, switch_4;
+Switch footswitch_1, footswitch_2, switch_1, switch_2, switch_4;   // SWITCH_3 is read directly (ScrollUpdate)
 volatile float knob_mix = 0.5f, knob_decay = 0.5f, knob_size = 0.5f, knob_tone = 0.5f, knob_early = 0.5f, knob_pre = 0.0f;
 volatile bool effect_on = true, frozen = false, infinite = false;
 volatile int pitch_mode = 0;
@@ -864,7 +857,7 @@ void StompUpdate() {
 
 // SWITCH_3 scroll: any change of position steps the pitch mode (ignored while booting).
 //   The new position has to hold for SCROLL_DEBOUNCE_MS before it counts, both ways, so contact
-//   bounce or a short glitch can't step twice (the plain Switch debounce is quick to let go).
+//   bounce or a short glitch can't step twice.
 void ScrollUpdate() {
   const bool s3 = digitalRead(PIN_SWITCH_3) == LOW;                 // ON = closed to ground
   if (boot_blocks < 50) { boot_blocks++; sw3_last = s3; return; }
@@ -876,7 +869,7 @@ void ScrollUpdate() {
 void AudioCallback(float **in, float **out, size_t size) {
   const uint32_t cpu_t0 = CpuNow();
   footswitch_1.Debounce(); footswitch_2.Debounce();
-  switch_1.Debounce(); switch_2.Debounce(); switch_3.Debounce(); switch_4.Debounce();
+  switch_1.Debounce(); switch_2.Debounce(); switch_4.Debounce();
   StompUpdate();
   ScrollUpdate();
 
@@ -944,7 +937,8 @@ void AudioCallback(float **in, float **out, size_t size) {
     const float safe = limiter.Process(shaped);                             // 8
     out[0][i] = bypass.Process(raw, safe, effect_on);                       // 9 (bypass = untouched input)
     out[1][i] = out[0][i];                                                  // Terrarium is mono
-  }  const uint32_t cpu_used = CpuNow() - cpu_t0;
+  }
+  const uint32_t cpu_used = CpuNow() - cpu_t0;                              // CPU meter
   cpu_sum += cpu_used; cpu_blocks++; if (cpu_used > cpu_peak) cpu_peak = cpu_used;
 }
 
@@ -960,7 +954,7 @@ void setup() {
   footswitch_2.Init(block_rate, true, PIN_FOOTSWITCH_2, INPUT_PULLUP);
   switch_1.Init(block_rate, true, PIN_SWITCH_1, INPUT_PULLUP);
   switch_2.Init(block_rate, true, PIN_SWITCH_2, INPUT_PULLUP);
-  switch_3.Init(block_rate, true, PIN_SWITCH_3, INPUT_PULLUP);
+  pinMode(PIN_SWITCH_3, INPUT_PULLUP);
   switch_4.Init(block_rate, true, PIN_SWITCH_4, INPUT_PULLUP);
   if (KNOB_CAL_PRINT || CPU_PRINT) Serial.begin(115200);
 #ifdef DWT
@@ -1040,17 +1034,15 @@ void loop() {
     const uint8_t pins[6] = {PIN_MIX, PIN_DECAY, PIN_SIZE, PIN_TONE, PIN_EARLY, PIN_PREDELAY};
     for (int k = 0; k < 6; k++) { Serial.print(analogRead(pins[k]) / 1023.0f, 3); Serial.print(k < 5 ? "  " : "\n"); }
   }
+#ifdef DWT                                          // CPU meter: needs the chip's cycle counter
   static uint32_t last_cpu = 0;
   if (CPU_PRINT && millis() - last_cpu > 250 && cpu_blocks > 0) {
     last_cpu = millis();
-#ifdef DWT
     const float budget = (float)SystemCoreClock * (float)DAISY.AudioBlockSize() / sample_rate;   // cycles per block
-#else
-    const float budget = 480000.0f;
-#endif
     const float avg = 100.0f * (float)cpu_sum / (float)cpu_blocks / budget, peak = 100.0f * (float)cpu_peak / budget;
     cpu_sum = 0; cpu_blocks = 0; cpu_peak = 0;
     Serial.print("CPU avg % "); Serial.print(avg, 1); Serial.print("  peak % "); Serial.print(peak, 1); Serial.print("\n");
   }
+#endif
   delay(1);
 }
