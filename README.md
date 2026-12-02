@@ -2,7 +2,7 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-Each folder is one effect:
+Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `Drive/` and so on), and each effect gets its own folder:
 
 - `Name.ino`: the sketch, for the Arduino IDE + DaisyDuino
 - `Name.txt`: a plain-text copy of the sketch
@@ -10,10 +10,10 @@ Each folder is one effect:
 
 Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 
-## Effects
+## Reverb
 
 | Effect | What it is |
 |---|---|
-| [CemeteryVerb](CemeteryVerb/) | A cemetery impulse response rebuilt as an algorithmic reverb, with a grain cloud, Shimmer, Freeze, Infinite and a ouija-board modulation engine |
+| [CemeteryVerb](Reverb/CemeteryVerb/) | A cemetery impulse response rebuilt as an algorithmic reverb, with a grain cloud, Shimmer, Freeze, Infinite and a ouija-board modulation engine |
 
 Questions or ideas: veepedaldude@gmail.com
