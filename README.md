@@ -16,4 +16,10 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 |---|---|
 | [CemeteryVerb](Reverb/CemeteryVerb/) | A cemetery impulse response rebuilt as an algorithmic reverb, with a grain cloud, Shimmer, Freeze, Infinite and a ouija-board modulation engine |
 
+## Delay
+
+| Effect | What it is |
+|---|---|
+| [CemeteryDelay](Delay/CemeteryDelay/) | Bold delay with the cemetery IR's echo pattern on a Busy knob, plus a grain delay that smears from a clean echo into a cloud, with pitch modes and four routings between the two |
+
 Questions or ideas: veepedaldude@gmail.com
