@@ -43,7 +43,7 @@ Finished on Valentine's Day 2026, rebuilt December 2026.
   - the halo pitch (`HALO_PITCH`: 2 = octave, 1.5 = fifth, 3 = octave + fifth);
   - the sub level;
   - the slingshot strength and settle time.
-- `KNOB_FULL_SCALE` (0.75) matches pots that read 0.75 at full clockwise. Set it to 1.0 if yours reach the top.
+- `KNOB_FULL_SCALE` is 1.0 for standard pots. If full clockwise stops short of the end of a range, set it to the raw reading your pots reach (0.75 is common).
 
 `Sepulcher.txt` is a plain-text copy of the `.ino`, for reading on any device.
 

@@ -124,7 +124,7 @@ const float FOOT_DEBOUNCE_MS = 20.0f;    // ms a footswitch must hold still to c
 const float PRESET_HOLD_MS   = 300.0f;   // ms on FOOTSWITCH_1 before a press becomes the slingshot. Safe 150..800
 const float BYPASS_HOLD_MS   = 450.0f;   // ms on FOOTSWITCH_2 before a press from bypass becomes momentary. Safe 200..800
 const float BLINK_MS         = 60.0f;    // ms per preset LED blink. Safe 30..150
-const float KNOB_FULL_SCALE  = 0.75f;    // raw pot reading at full CW (1.0 = none). Safe 0.5..1
+const float KNOB_FULL_SCALE  = 1.0f;     // raw pot reading at full CW. 1.0 = standard pots; if yours stop short, try 0.75. Safe 0.5..1
 
 // =============================================================================
 // PINS + HARDWARE (Terrarium helper, no need to edit)
