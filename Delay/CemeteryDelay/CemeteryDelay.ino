@@ -45,8 +45,8 @@
 //                         (Footswitch actions fire when you let go, so the combo can't misfire.)
 //
 // SIGNAL FLOW
-//   in[0] -> [0 Conditioning + soft gate] -> [1 Main delay + Busy taps] -> [3 Wet tone] -> [4 Mix]
-//         -> [5 Output conditioning] -> [6 Output limiter] -> [7 Bypass crossfade] -> out[0]
+//   in[0] -> [0 Pre boost + conditioning + soft gate] -> [1 Main delay + Busy taps] -> [3 Wet tone] -> [4 Mix]
+//         -> [5 Output conditioning + post boost] -> [6 Output limiter] -> [7 Bypass crossfade] -> out[0]
 //   Side paths:  [2 Grain delay] <-> [1] as the routing says; every feedback goes through
 //                [8 Loop protection: low cut, high cut, limiter]
 //                dry -> [9 Ouija board] -> Busy tap levels and grain direction (SWITCH_1)
@@ -72,13 +72,15 @@
 
 // --- 0 Input conditioning ------------------------------------------------------
 const float PRE_BOOST_DB      = 0.0f;     // dB. Gain into the pedal (dry and effect). Safe -12..+18
+const float POST_BOOST_DB     = 0.0f;     // dB. Gain at the output, before the limiter. Safe -12..+12
 const float INPUT_LOWCUT_HZ   = 25.0f;    // Hz. Ultra-low roll-off (12 dB/oct): rumble, DC, handling thumps. Safe 10..60
 const float INPUT_HICUT_HZ    = 18000.0f; // Hz. Ultra-high roll-off (12 dB/oct). Safe 10000..20000
 const float GATE_THRESHOLD_DB = -60.0f;   // dBFS. Below this the soft gate turns noise down, so hiss doesn't repeat. Safe -90..-45
 const float GATE_RATIO        = 2.0f;     // 2 = every 1 dB under the threshold becomes 2 dB. Safe 1.5..4
 const float GATE_RANGE_DB     = 18.0f;    // dB. Most the gate will ever turn down (soft, never a hard mute). Safe 6..40
 const float GATE_DETECT_MS    = 30.0f;    // ms. Detector release (it rises in 1 ms). Safe 10..100
-const float GATE_OPEN_MS      = 1.0f;     // ms. How fast it opens when you play. Safe 0.5..5
+const float GATE_OPEN_MS      = 0.1f;     // ms. How fast it opens when you play (it opens on the first loud
+                                          // sample, so pick attacks come through whole). Safe 0.05..2
 const float GATE_CLOSE_MS     = 150.0f;   // ms. How gently it closes as a note dies. Safe 50..500
 
 // --- 1 Main delay -------------------------------------------------------------------
@@ -137,6 +139,10 @@ const bool  KNOB_CAL_PRINT    = false;    // true: print raw knob readings over 
                                           // turn each knob fully CW and put the highest number in KNOB_FULL_SCALE
 const bool  CPU_PRINT         = false;    // true: print audio CPU load (average and peak %) over USB 4x a second. Same USB setting
 const float KNOB_DEADBAND     = 0.005f;   // ignore pot wobble smaller than this (0..1), so resting knobs stay put. Safe 0..0.01
+const int   KNOB_READS        = 16;       // readings averaged per knob (quieter pots). Safe 1..32
+const float TIME_HYSTERESIS   = 0.01f;    // Time must move this much (0..1) before the delay time changes, so pot
+                                          // noise can never nudge the echoes. Safe 0.005..0.03
+const float TIME_SMOOTH_MS    = 30.0f;    // ms of extra smoothing on the Time pot (before the step above). Safe 0..100
 
 // --- Feel -------------------------------------------------------------------------------
 const float KNOB_GLIDE_MS     = 20.0f;    // ms. Mix / Repeats / Busy / Grain / Smear follow speed. Safe 5..100
@@ -261,11 +267,13 @@ struct Conditioner {
 // 0 Soft gate: downward expander, so pick and amp hiss don't pile up in long repeats. Never a hard mute.
 struct SoftGate {
   float env = 0.0f, gain = 1.0f, target = 1.0f, env_att = 0.02f, env_rel = 0.001f, open_c = 0.02f, close_c = 0.0001f;
+  float open_level = 0.001f;
   void Init() {
     env_att = 1.0f - expf(-1.0f / (0.001f * sample_rate));
     env_rel = 1.0f - expf(-1.0f / (GATE_DETECT_MS * 0.001f * sample_rate));
     open_c = 1.0f - expf(-1.0f / (GATE_OPEN_MS * 0.001f * sample_rate));
     close_c = 1.0f - expf(-1.0f / (GATE_CLOSE_MS * 0.001f * sample_rate));
+    open_level = DbToGain(GATE_THRESHOLD_DB);
   }
   void Update() {                                                     // once per block: level -> gain target
     const float level_db = 20.0f * log10f(env + 1e-9f);
@@ -276,6 +284,7 @@ struct SoftGate {
   float Process(float x) {
     const float ax = fabsf(x);
     env += (ax > env ? env_att : env_rel) * (ax - env);
+    if (env > open_level) target = 1.0f;                              // open on the first loud sample, not next block
     gain += (target > gain ? open_c : close_c) * (target - gain);
     return x * gain;
   }
@@ -678,7 +687,7 @@ void setup() {
   c_freeze = CoefFromMs(FREEZE_FADE_MS, sample_rate);
 
   in_cond.Init(PRE_BOOST_DB, INPUT_LOWCUT_HZ, INPUT_HICUT_HZ);
-  out_cond.Init(0.0f, INPUT_LOWCUT_HZ, INPUT_HICUT_HZ);
+  out_cond.Init(POST_BOOST_DB, INPUT_LOWCUT_HZ, INPUT_HICUT_HZ);
   gate.Init();
   main_delay.Init();
   grain_delay.Init();
@@ -692,12 +701,17 @@ void setup() {
   DAISY.begin(AudioCallback);
 }
 
-// raw pot reading -> 0..1, stretched so full CW really reaches 1.0. Wobble smaller than KNOB_DEADBAND
-// is ignored, so a knob you aren't touching holds still (no stray Time crossfades).
-float ReadKnob(uint8_t pin, float last) {
-  const float k = fminf(1.0f, (analogRead(pin) / 1023.0f) / KNOB_FULL_SCALE);
-  return (fabsf(k - last) > KNOB_DEADBAND || k <= 0.0f || k >= 1.0f) ? k : last;
+// pot -> 0..1: KNOB_READS readings averaged, stretched so full CW really reaches 1.0
+float ReadPot(uint8_t pin) {
+  float sum = 0.0f;
+  for (int i = 0; i < KNOB_READS; i++) sum += analogRead(pin);
+  return fminf(1.0f, (sum / (float)KNOB_READS / 1023.0f) / KNOB_FULL_SCALE);
 }
+// a move smaller than `deadband` is ignored, so a knob you aren't touching holds still
+float Hold(float k, float last, float deadband) {
+  return (fabsf(k - last) > deadband || k <= 0.0f || k >= 1.0f) ? k : last;
+}
+float ReadKnob(uint8_t pin, float last) { return Hold(ReadPot(pin), last, KNOB_DEADBAND); }
 
 // LED flash code: a dark lead-in (so the first flash shows even on a lit LED), n flashes, a dark gap.
 //   Returns true while it is running.
@@ -716,7 +730,13 @@ Flasher flash_pitch, flash_routing;
 
 void loop() {
   knob_mix = ReadKnob(PIN_MIX, knob_mix);
-  knob_time = ReadKnob(PIN_TIME, knob_time);
+  static float time_smooth = -1.0f; static uint32_t time_ms = 0;         // Time: smoothed, then a bigger step,
+  const float time_pot = ReadPot(PIN_TIME);                               // so pot noise never moves the echoes
+  const uint32_t now = millis();
+  if (time_smooth < 0.0f) time_smooth = time_pot;
+  else time_smooth += fminf(1.0f, (float)(now - time_ms) / fmaxf(1.0f, TIME_SMOOTH_MS)) * (time_pot - time_smooth);
+  time_ms = now;
+  knob_time = Hold(time_smooth, knob_time, TIME_HYSTERESIS);
   knob_repeats = ReadKnob(PIN_REPEATS, knob_repeats);
   knob_busy = ReadKnob(PIN_BUSY, knob_busy);
   knob_grain = ReadKnob(PIN_GRAIN, knob_grain);
