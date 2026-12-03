@@ -16,4 +16,10 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 |---|---|
 | [CemeteryVerb](Reverb/CemeteryVerb/) | A cemetery impulse response rebuilt as an algorithmic reverb, with a grain cloud, Shimmer, Freeze, Infinite and a ouija-board modulation engine |
 
+## Modulation
+
+| Effect | What it is |
+|---|---|
+| [MobiusPhaser](Modulation/MobiusPhaser/) | Barber pole phaser steered by a Möbius strip, with drive inside the stages, a stage-count scroll and a spin-up footswitch |
+
 Questions or ideas: veepedaldude@gmail.com
