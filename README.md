@@ -27,5 +27,6 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | Effect | What it is |
 |---|---|
 | [MobiusPhaser](Modulation/MobiusPhaser/) | Barber pole phaser steered by a Möbius strip, with drive inside the stages, a stage-count scroll and a spin-up footswitch |
+| [KnotPhaser](Modulation/KnotPhaser/) | Phaser steered by a bead winding a torus knot, with octave down, octave up, stutter, crush and motion freeze all driven by the knot |
 
 Questions or ideas: veepedaldude@gmail.com
