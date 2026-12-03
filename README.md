@@ -16,4 +16,19 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 |---|---|
 | [CemeteryVerb](Reverb/CemeteryVerb/) | A cemetery impulse response rebuilt as an algorithmic reverb, with a grain cloud, Shimmer, Freeze, Infinite and a ouija-board modulation engine |
 
+## Delay
+
+| Effect | What it is |
+|---|---|
+| [CemeteryDelay](Delay/CemeteryDelay/) | Bold delay with the cemetery IR's echo pattern on a Busy knob, plus a grain delay that smears from a clean echo into a cloud, with pitch modes and four routings between the two |
+
+## Modulation
+
+| Effect | What it is |
+|---|---|
+| [MobiusPhaser](Modulation/MobiusPhaser/) | Barber pole phaser steered by a Möbius strip, with drive inside the stages, a stage-count scroll and a spin-up footswitch |
+| [KnotPhaser](Modulation/KnotPhaser/) | Phaser steered by a bead winding a torus knot, with octave down, octave up, stutter, crush and motion freeze all driven by the knot |
+| [VoidChoir](Modulation/VoidChoir/) | The Ancient Void Choir of Discarded Gears: a 12-voice stepped-LFO chorus with a grain arpeggiator, sub octave, tight low lane and a feedback swell into self-oscillation |
+| [Sepulcher](Modulation/Sepulcher/) | Sepulcher of Returning Stars: a three-body gravity orbit steering a per-band comb, a gravity phaser, a sub and a reversible octave shimmer halo, with a slingshot footswitch |
+
 Questions or ideas: veepedaldude@gmail.com
