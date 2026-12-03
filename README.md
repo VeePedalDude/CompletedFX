@@ -28,5 +28,6 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 |---|---|
 | [MobiusPhaser](Modulation/MobiusPhaser/) | Barber pole phaser steered by a Möbius strip, with drive inside the stages, a stage-count scroll and a spin-up footswitch |
 | [KnotPhaser](Modulation/KnotPhaser/) | Phaser steered by a bead winding a torus knot, with octave down, octave up, stutter, crush and motion freeze all driven by the knot |
+| [VoidChoir](Modulation/VoidChoir/) | The Ancient Void Choir of Discarded Gears: a 12-voice stepped-LFO chorus with a grain arpeggiator, sub octave, tight low lane and a feedback swell into self-oscillation |
 
 Questions or ideas: veepedaldude@gmail.com
