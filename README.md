@@ -22,4 +22,10 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 |---|---|
 | [CemeteryDelay](Delay/CemeteryDelay/) | Bold delay with the cemetery IR's echo pattern on a Busy knob, plus a grain delay that smears from a clean echo into a cloud, with pitch modes and four routings between the two |
 
+## Modulation
+
+| Effect | What it is |
+|---|---|
+| [MobiusPhaser](Modulation/MobiusPhaser/) | Barber pole phaser steered by a Möbius strip, with drive inside the stages, a stage-count scroll and a spin-up footswitch |
+
 Questions or ideas: veepedaldude@gmail.com
