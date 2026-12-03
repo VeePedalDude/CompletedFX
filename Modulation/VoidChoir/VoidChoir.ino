@@ -145,7 +145,7 @@ const float SWITCH_FADE_MS   = 15.0f;    // ms, sub switch fades in and out. Saf
 const float LINK_FADE_MS     = 14.0f;    // ms, Link A / B crossfade. Safe 2..100
 const float FOOT_DEBOUNCE_MS = 20.0f;    // ms a footswitch must hold still to count. Safe 5..60
 const float FOOT_HOLD_MS     = 220.0f;   // ms: shorter press = tap, longer = hold. Safe 120..600
-const float KNOB_FULL_SCALE  = 0.75f;    // raw pot reading at full CW (1.0 = none). Safe 0.5..1
+const float KNOB_FULL_SCALE  = 1.0f;     // raw pot reading at full CW. 1.0 = standard pots; if yours stop short, try 0.75. Safe 0.5..1
 
 // =============================================================================
 // PINS + HARDWARE (Terrarium helper, no need to edit)

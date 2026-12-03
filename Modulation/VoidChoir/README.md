@@ -38,7 +38,7 @@ The result is 12 voices locked to corroded gear teeth. Fast rates feel like a se
 
 - Arduino IDE with DaisyDuino. Board: Daisy Seed.
 - Every value worth changing is in the **TWEAK ZONE** at the top of the `.ino`, each with its unit and a safe range. That includes the crush bits and blend, the swell times, the low-lane crossover, the grain lane pitches and the rotor patterns.
-- `KNOB_FULL_SCALE` (0.75) matches pots that read 0.75 at full clockwise. Set it to 1.0 if yours reach the top.
+- `KNOB_FULL_SCALE` is 1.0 for standard pots. If full clockwise stops short of the end of a range, set it to the raw reading your pots reach (0.75 is common).
 
 `VoidChoir.txt` is a plain-text copy of the `.ino`, for reading on any device.
 

@@ -189,7 +189,7 @@ const float OUIJA_LEAN_FADE_MS = 4000.0f; // ms. How long a YES/NO lean lingers.
 const int   OUIJA_FLICK_MS     = 40;      // ms LED_1 blinks off (or on, in bypass) when a letter is crossed. Safe 10..150
 
 // --- Knob calibration ------------------------------------------------------------------
-const float KNOB_FULL_SCALE   = 0.75f;    // raw reading (0..1) your pots reach at full CW. 1.0 = no correction. Safe 0.5..1
+const float KNOB_FULL_SCALE   = 1.0f;     // raw reading (0..1) your pots reach at full CW. 1.0 = standard pots; if yours stop short, try 0.75. Safe 0.5..1
 const bool  KNOB_CAL_PRINT    = false;    // true: print raw knob readings over USB 4x a second (Tools -> USB support -> CDC),
                                           // turn each knob fully CW and put the highest number in KNOB_FULL_SCALE
 const bool  CPU_PRINT         = false;    // true: print audio CPU load over USB 4x a second (average and peak, % of the

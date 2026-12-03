@@ -127,7 +127,7 @@ const float SCROLL_DEBOUNCE_MS = 20.0f;  // ms a SWITCH_4 flip must hold. Safe 5
 const float FLASH_MS         = 90.0f;    // ms per LED_2 flash. Safe 50..300
 const float FLASH_LEAD_MS    = 250.0f;   // ms dark before/after flashes. Safe 100..600
 const float BOOT_SETTLE_MS   = 100.0f;   // ms at power-up before flips count
-const float KNOB_FULL_SCALE  = 0.75f;    // raw pot reading at full CW (1.0 = none). Safe 0.5..1
+const float KNOB_FULL_SCALE  = 1.0f;     // raw pot reading at full CW. 1.0 = standard pots; if yours stop short, try 0.75. Safe 0.5..1
 
 // =============================================================================
 // PINS + HARDWARE (Terrarium helper, no need to edit)
