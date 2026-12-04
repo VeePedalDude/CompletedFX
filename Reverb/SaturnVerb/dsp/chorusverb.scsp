@@ -1,0 +1,96 @@
+.ring 65536
+.coef in_gain               ; the send into the program (DRIVE raises it: the program saturates inside)
+.coef damp                  ; the low pass in the loops: lp = y * (1 - damp) + lp' * damp
+.coef damp1                 ; 1 - damp
+.coef fbd1                  ; feedback * (1 - damp)
+.coef fbd                   ; feedback * damp
+.coef fb                    ; feedback
+.coef moddepth              ; depth of the modulated read (the LFO arrives on MIXS 1)
+.coef wet                   ; the level of the output
+.coef er1
+.coef er2
+.coef er3
+.coef er4
+.const one 0.99976
+.const mone -1.0
+.const ap_gain 0.5
+.const apneg -0.5
+.const chdepth 0.12           ; the chorus sweep: 0..245 words (0..5 ms at 48 kHz)
+.const chmix 0.35
+.const tap_gain 0.3
+.line ch 560 fixed
+.line i1 210
+.line i2 159
+.line mp 522
+.line k1 3300
+.line a2 1333
+.line k2 2756
+ira=mixs0 x=in y=in_gain
+twt=t10
+x=t10 y=one
+mwt=ch
+ira=mixs2 x=in y=chdepth
+shift=3 adrl frcl
+mrd=ch+250>14 adreb
+mrd=ch+250>15 adreb nxadr
+ira=mems14 x=in y=one
+ira=mems14 x=in y=frc b=acc neg
+ira=mems15 x=in y=frc b=acc neg
+twt=t50
+ira=mixs3 x=in y=chdepth
+shift=3 adrl frcl
+mrd=ch+300>16 adreb
+mrd=ch+300>17 adreb nxadr
+ira=mems16 x=in y=one
+ira=mems16 x=in y=frc b=acc neg
+ira=mems17 x=in y=frc b=acc neg
+twt=t52
+x=t50 y=chmix
+x=t52 y=chmix b=acc
+twt=t54 x=t10 y=one b=acc mrd=k2+2756>4
+twt=t56 mrd=i1+210>0
+mrd=i2+159>1
+ira=mems0 x=in y=ap_gain b=t56
+mwt=i1 ira=mems0 x=in y=one b=t56 neg
+twt=t12
+ira=mems1 x=in y=ap_gain b=t12
+mwt=i2 ira=mems1 x=in y=one b=t12 neg
+twt=t18
+ira=mems4 x=in y=damp1
+x=t0' y=damp b=acc
+twt=t0 ira=mems4 x=in y=fbd1 b=t18
+x=t0' y=fbd b=acc
+twt=t20
+ira=mixs1 x=in y=moddepth
+shift=3 adrl frcl
+mrd=mp+490>5 adreb
+mrd=mp+490>6 adreb nxadr
+ira=mems5 x=in y=one
+ira=mems5 x=in y=frc b=acc neg
+ira=mems6 x=in y=frc b=acc neg
+twt=t24 x=t20 y=one
+x=t24 y=ap_gain b=acc
+mwt=mp twt=t34 x=t24 y=one
+x=t34 y=apneg b=acc
+twt=t22
+x=t22 y=one
+mwt=k1
+mrd=k1+3300>7
+mrd=k1+990>8
+mrd=k1+2310>9
+ira=mems7 x=in y=damp1 mrd=a2+1333>10
+x=t2' y=damp b=acc
+twt=t2
+ira=mems10 x=in y=ap_gain b=t2
+mwt=a2 twt=t32 ira=mems10 x=in y=one
+x=t32 y=apneg b=acc
+twt=t26 mrd=k2+827>11
+x=t26 y=one mrd=k2+1930>12
+mwt=k2 ira=mems8 x=in y=tap_gain
+ira=mems9 x=in y=tap_gain b=acc
+ira=mems11 x=in y=tap_gain b=acc neg
+ira=mems12 x=in y=tap_gain b=acc
+x=t54 y=one b=acc
+twt=t28
+x=t28 y=wet
+ewt=0 shift=1

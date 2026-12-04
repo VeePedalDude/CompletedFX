@@ -1,0 +1,34 @@
+.ring 65536
+.coef in_gain               ; the send into the program (DRIVE raises it: the program saturates inside)
+.coef damp                  ; the low pass in the loops: lp = y * (1 - damp) + lp' * damp
+.coef damp1                 ; 1 - damp
+.coef fbd1                  ; feedback * (1 - damp)
+.coef fbd                   ; feedback * damp
+.coef fb                    ; feedback
+.coef moddepth              ; depth of the modulated read (the LFO arrives on MIXS 1)
+.coef wet                   ; the level of the output
+.coef er1
+.coef er2
+.coef er3
+.coef er4
+.const one 0.99976
+.const mone -1.0
+.const ap_gain 0.5
+.const apneg -0.5
+.line ec 13230 time
+ira=mixs0 x=in y=in_gain
+twt=t10
+ira=mixs1 x=in y=moddepth
+shift=3 adrl frcl
+mrd=ec+13206>0 adreb
+mrd=ec+13206>1 adreb nxadr
+ira=mems0 x=in y=one
+ira=mems0 x=in y=frc b=acc neg
+ira=mems1 x=in y=frc b=acc neg
+twt=t12 x=t10 y=one
+x=t12 y=fbd1 b=acc
+x=t0' y=fbd b=acc
+mwt=ec x=t12 y=damp1
+x=t0' y=damp b=acc
+twt=t0 x=t12 y=wet
+ewt=0 shift=1

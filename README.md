@@ -15,6 +15,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | Effect | What it is |
 |---|---|
 | [CemeteryVerb](Reverb/CemeteryVerb/) | A cemetery impulse response rebuilt as an algorithmic reverb, with a grain cloud, Shimmer, Freeze, Infinite and a ouija-board modulation engine |
+| [SaturnVerb](Reverb/SaturnVerb/) | A Sega Saturn sound chip (SCSP) DSP emulator running eight reverb programs, from ROOM to ECHO-VERB, with LO-FI, Duck, a feedback loop, Freeze, Infinite and a Saturn-themed boost |
 
 ## Delay
 

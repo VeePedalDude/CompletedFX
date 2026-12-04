@@ -1,0 +1,78 @@
+.ring 65536
+.coef in_gain               ; the send into the program (DRIVE raises it: the program saturates inside)
+.coef damp                  ; the low pass in the loops: lp = y * (1 - damp) + lp' * damp
+.coef damp1                 ; 1 - damp
+.coef fbd1                  ; feedback * (1 - damp)
+.coef fbd                   ; feedback * damp
+.coef fb                    ; feedback
+.coef moddepth              ; depth of the modulated read (the LFO arrives on MIXS 1)
+.coef wet                   ; the level of the output
+.coef er1
+.coef er2
+.coef er3
+.coef er4
+.const one 0.99976
+.const mone -1.0
+.const ap_gain 0.5
+.const apneg -0.5
+.const comb_gain 0.25
+.const ec_send 0.6
+.line ec 13230 time
+.line c0 1116
+.line c1 1188
+.line c2 1277
+.line c3 1356
+.line a1 556
+.line a2 441
+ira=mixs0 x=in y=in_gain
+twt=t10
+ira=mixs1 x=in y=moddepth
+shift=3 adrl frcl
+mrd=ec+13206>0 adreb
+mrd=ec+13206>1 adreb nxadr
+ira=mems0 x=in y=one
+ira=mems0 x=in y=frc b=acc neg
+ira=mems1 x=in y=frc b=acc neg
+twt=t12 x=t10 y=one
+x=t12 y=er1 b=acc
+x=t4' y=er2 b=acc
+mwt=ec x=t12 y=damp1
+x=t4' y=damp b=acc
+twt=t4 x=t12 y=ec_send
+x=t10 y=one b=acc mrd=c0+1116>2
+twt=t14 mrd=c1+1188>3
+mrd=c2+1277>4
+ira=mems2 x=in y=damp1
+x=t0' y=damp b=acc
+twt=t0 ira=mems2 x=in y=fbd1 b=t14 mrd=c3+1356>5
+x=t0' y=fbd b=acc
+mwt=c0 ira=mems3 x=in y=damp1
+x=t2' y=damp b=acc
+twt=t2 ira=mems3 x=in y=fbd1 b=t14
+x=t2' y=fbd b=acc
+mwt=c1 ira=mems4 x=in y=damp1
+x=t6' y=damp b=acc
+twt=t6 ira=mems4 x=in y=fbd1 b=t14
+x=t6' y=fbd b=acc
+mwt=c2 ira=mems5 x=in y=damp1
+x=t8' y=damp b=acc
+twt=t8 ira=mems5 x=in y=fbd1 b=t14
+x=t8' y=fbd b=acc mrd=a1+556>6
+mwt=c3 ira=mems2 x=in y=comb_gain
+ira=mems3 x=in y=comb_gain b=acc
+ira=mems4 x=in y=comb_gain b=acc
+ira=mems5 x=in y=comb_gain b=acc
+twt=t16 mrd=a2+441>7
+ira=mems6 x=in y=ap_gain b=t16
+mwt=a1 twt=t40 ira=mems6 x=in y=one
+x=t40 y=apneg b=acc
+twt=t18
+ira=mems7 x=in y=ap_gain b=t18
+mwt=a2 twt=t42 ira=mems7 x=in y=one
+x=t42 y=apneg b=acc
+twt=t20
+x=t20 y=one
+x=t12 y=ec_send b=acc
+twt=t22
+x=t22 y=wet
+ewt=0 shift=1
