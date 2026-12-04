@@ -31,6 +31,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [VoidChoir](Modulation/VoidChoir/) | The Ancient Void Choir of Discarded Gears: a 12-voice stepped-LFO chorus with a grain arpeggiator, sub octave, tight low lane and a feedback swell into self-oscillation |
 | [Sepulcher](Modulation/Sepulcher/) | Sepulcher of Returning Stars: a three-body gravity orbit steering a per-band comb, a gravity phaser, a sub and a reversible octave shimmer halo, with a slingshot footswitch |
 | [Phosphor](Modulation/Phosphor/) | Waveform-picture flanger: an oscilloscope snapshot's peaks and dips become the comb's taps, tuned to your note, then the time base sweeps them across your harmonics. Octave up and down drawn from the same picture, with Freeze |
+| [Jetstream](Modulation/Jetstream/) | Classic flanger with every control put to work: Manual, Width, Rate, Regen, Color and Mix, plus negative regen, through-zero, envelope sweep, seven sweep shapes and tap tempo with hold-to-freeze |
 | [Dying Light](Modulation/DyingLight/) | Spectral flanger: 16 FFT zones, each comb swept by its own firefly oscillator. Coupling pulls the swarm from free shimmer into one locked jet, with a pulse-coupled Flash mode, Phase mode, Pitch lock, Scatter and a drive that breathes with the flock |
 
 Questions or ideas: veepedaldude@gmail.com
