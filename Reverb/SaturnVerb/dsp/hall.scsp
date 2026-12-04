@@ -1,0 +1,77 @@
+.ring 65536
+.coef in_gain               ; the send into the program (DRIVE raises it: the program saturates inside)
+.coef damp                  ; the low pass in the loops: lp = y * (1 - damp) + lp' * damp
+.coef damp1                 ; 1 - damp
+.coef fbd1                  ; feedback * (1 - damp)
+.coef fbd                   ; feedback * damp
+.coef fb                    ; feedback
+.coef moddepth              ; depth of the modulated read (the LFO arrives on MIXS 1)
+.coef wet                   ; the level of the output
+.coef er1
+.coef er2
+.coef er3
+.coef er4
+.const one 0.99976
+.const mone -1.0
+.const ap_gain 0.5
+.const apneg -0.5
+.const comb_gain 0.25
+.line d1 225
+.line d2 341
+.line h0 1422
+.line h1 1491
+.line h2 1557
+.line h3 1617
+.line a1 556
+.line ma 465
+ira=mixs0 x=in y=in_gain
+twt=t10 mrd=d1+225>0
+mrd=d2+341>1
+ira=mems0 x=in y=ap_gain b=t10
+mwt=d1 twt=t40 ira=mems0 x=in y=one
+x=t40 y=apneg b=acc mrd=h0+1422>2
+twt=t12
+ira=mems1 x=in y=ap_gain b=t12
+mwt=d2 twt=t42 ira=mems1 x=in y=one
+x=t42 y=apneg b=acc mrd=h1+1491>3
+twt=t14
+mrd=h2+1557>4
+ira=mems2 x=in y=damp1
+x=t0' y=damp b=acc
+twt=t0 ira=mems2 x=in y=fbd1 b=t14 mrd=h3+1617>5
+x=t0' y=fbd b=acc
+mwt=h0 ira=mems3 x=in y=damp1
+x=t2' y=damp b=acc
+twt=t2 ira=mems3 x=in y=fbd1 b=t14
+x=t2' y=fbd b=acc
+mwt=h1 ira=mems4 x=in y=damp1
+x=t4' y=damp b=acc
+twt=t4 ira=mems4 x=in y=fbd1 b=t14
+x=t4' y=fbd b=acc
+mwt=h2 ira=mems5 x=in y=damp1
+x=t6' y=damp b=acc
+twt=t6 ira=mems5 x=in y=fbd1 b=t14
+x=t6' y=fbd b=acc mrd=a1+556>6
+mwt=h3 ira=mems2 x=in y=comb_gain
+ira=mems3 x=in y=comb_gain b=acc
+ira=mems4 x=in y=comb_gain b=acc
+ira=mems5 x=in y=comb_gain b=acc
+twt=t16
+ira=mems6 x=in y=ap_gain b=t16
+mwt=a1 twt=t44 ira=mems6 x=in y=one
+x=t44 y=apneg b=acc
+twt=t18
+ira=mixs1 x=in y=moddepth
+shift=3 adrl frcl
+mrd=ma+433>7 adreb
+mrd=ma+433>8 adreb nxadr
+ira=mems7 x=in y=one
+ira=mems7 x=in y=frc b=acc neg
+ira=mems8 x=in y=frc b=acc neg
+twt=t22 x=t18 y=one
+x=t22 y=ap_gain b=acc
+mwt=ma twt=t46 x=t22 y=one
+x=t46 y=apneg b=acc
+twt=t20
+x=t20 y=wet
+ewt=0 shift=1

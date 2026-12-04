@@ -1,0 +1,92 @@
+.ring 65536
+.coef in_gain               ; the send into the program (DRIVE raises it: the program saturates inside)
+.coef damp                  ; the low pass in the loops: lp = y * (1 - damp) + lp' * damp
+.coef damp1                 ; 1 - damp
+.coef fbd1                  ; feedback * (1 - damp)
+.coef fbd                   ; feedback * damp
+.coef fb                    ; feedback
+.coef moddepth              ; depth of the modulated read (the LFO arrives on MIXS 1)
+.coef wet                   ; the level of the output
+.coef er1
+.coef er2
+.coef er3
+.coef er4
+.const one 0.99976
+.const mone -1.0
+.const ap_gain 0.5
+.const apneg -0.5
+.const comb_gain 0.25
+.line pre 1014
+.line c0 1116
+.line c1 1188
+.line c2 1277
+.line c3 1356
+.line al1 556
+.line al2 465
+.line ar1 579
+.line ar2 464
+; The input: in the pre-delay line and t10
+ira=mixs0 x=in y=in_gain
+twt=t10 mwt=pre
+; The reads: the input of the combs, the combs, the early reflections, the all-pass filters
+mrd=pre+353>4
+mrd=c0+1116>0
+ira=mems4 x=in y=one                                    ; the input of the combs (MEMS 4 written by the read 2 steps before)
+twt=t12 mrd=c1+1188>1
+; Comb 0
+ira=mems0 x=in y=damp1
+x=t0' y=damp b=acc mrd=c2+1277>2
+twt=t0 ira=mems0 x=in y=fbd1 b=t12
+x=t0' y=fbd b=acc
+mwt=c0 ira=mems1 x=in y=damp1                           ; (comb 0 written) comb 1
+x=t2' y=damp b=acc
+twt=t2 ira=mems1 x=in y=fbd1 b=t12 mrd=c3+1356>3
+x=t2' y=fbd b=acc
+mwt=c1 ira=mems2 x=in y=damp1                           ; comb 2
+x=t4' y=damp b=acc
+twt=t4 ira=mems2 x=in y=fbd1 b=t12 mrd=al1+556>9
+x=t4' y=fbd b=acc
+mwt=c2 ira=mems3 x=in y=damp1                           ; comb 3
+x=t6' y=damp b=acc
+twt=t6 ira=mems3 x=in y=fbd1 b=t12
+x=t6' y=fbd b=acc
+mwt=c3 ira=mems0 x=in y=comb_gain                       ; the sum of the combs
+ira=mems1 x=in y=comb_gain b=acc
+ira=mems2 x=in y=comb_gain b=acc mrd=ar1+579>11
+ira=mems3 x=in y=comb_gain b=acc
+twt=t14 mrd=ar2+464>12
+; Left: 2 all-pass filters (out = buf - u, buf = u + g * buf)
+ira=mems9 x=in y=ap_gain b=t14
+mwt=al1 ira=mems9 x=in y=one b=t14 neg
+twt=t16
+ira=mixs1 x=in y=moddepth
+shift=3 adrl frcl
+mrd=al2+433>13 adreb
+mrd=al2+433>14 adreb nxadr
+ira=mems13 x=in y=one
+ira=mems13 x=in y=frc b=acc neg
+ira=mems14 x=in y=frc b=acc neg
+twt=t24 x=t16 y=mone b=acc
+twt=t18 x=t24 y=ap_gain
+x=t16 y=one b=acc
+mwt=al2
+; Right
+ira=mems11 x=in y=ap_gain b=t14
+mwt=ar1 ira=mems11 x=in y=one b=t14 neg
+twt=t20
+ira=mems12 x=in y=ap_gain b=t20
+mwt=ar2 ira=mems12 x=in y=one b=t20 neg
+twt=t22
+; The early reflections (the taps of the pre-delay line)
+mrd=pre+397>5
+mrd=pre+573>6
+mrd=pre+750>7
+mrd=pre+1014>8
+; The outputs: the tail and the reflections
+x=t18 y=wet
+ira=mems5 x=in y=er1 b=acc
+ira=mems7 x=in y=er3 b=acc
+ewt=0 shift=1 x=t22 y=wet           ; (the outputs doubled: the input was divided by 4)
+ira=mems6 x=in y=er2 b=acc
+ira=mems8 x=in y=er4 b=acc
+ewt=1 shift=1
