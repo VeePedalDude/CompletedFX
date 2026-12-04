@@ -34,5 +34,6 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [Phosphor](Modulation/Phosphor/) | Waveform-picture flanger: an oscilloscope snapshot's peaks and dips become the comb's taps, tuned to your note, then the time base sweeps them across your harmonics. Octave up and down drawn from the same picture, with Freeze |
 | [Jetstream](Modulation/Jetstream/) | Classic flanger with every control put to work: Manual, Width, Rate, Regen, Color and Mix, plus negative regen, through-zero, envelope sweep, seven sweep shapes and tap tempo with hold-to-freeze |
 | [Dying Light](Modulation/DyingLight/) | Spectral flanger: 16 FFT zones, each comb swept by its own firefly oscillator. Coupling pulls the swarm from free shimmer into one locked jet, with a pulse-coupled Flash mode, Phase mode, Pitch lock, Scatter and a drive that breathes with the flock |
+| [SaturnMod](Modulation/SaturnMod/) | The Sega Saturn sound chip (SCSP) from SaturnVerb running nine modulation programs: chorus, flanger, vibrato, phaser, tremolo, harmonic trem, ring mod, rotary and detune, with seven scrollable LFO shapes, tap tempo, a rate ramp and a Saturn-themed boost |
 
 Questions or ideas: veepedaldude@gmail.com
