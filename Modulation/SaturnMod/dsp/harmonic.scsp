@@ -1,0 +1,27 @@
+.ring 65536
+.coef in_gain               ; the send into the program (DRIVE raises it)
+.coef fb                    ; feedback (FEEDBACK knob, per program)
+.coef damp                  ; a one-pole low-pass: lp = x * damp1 + lp' * damp
+.coef damp1
+.coef wet                   ; the output level
+.coef dry                   ; how much of the input the program mixes in itself (flanger/phaser notches)
+.coef p1                    ; program-specific (see each program)
+.coef p2
+.const one 0.99976
+.const mone -1.0
+.const half 0.5             ; with MIXS: ADRS = MIXS >> 9, FRC = its low 9 bits (the C side sets the offset)
+ira=mixs0 x=in y=in_gain
+twt=t10
+x=t10 y=damp1
+x=t0' y=damp b=acc
+twt=t0
+x=t10 y=one
+x=t0 y=mone b=acc
+twt=t12 ira=mixs1 yrl
+x=t0 y=yreg
+twt=t14 ira=mixs2 yrl
+x=t12 y=yreg
+x=t14 y=one b=acc
+twt=t16
+x=t16 y=wet
+ewt=0 shift=1

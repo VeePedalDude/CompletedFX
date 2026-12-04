@@ -1,0 +1,49 @@
+.ring 65536
+.coef in_gain               ; the send into the program (DRIVE raises it)
+.coef fb                    ; feedback (FEEDBACK knob, per program)
+.coef damp                  ; a one-pole low-pass: lp = x * damp1 + lp' * damp
+.coef damp1
+.coef wet                   ; the output level
+.coef dry                   ; how much of the input the program mixes in itself (flanger/phaser notches)
+.coef p1                    ; program-specific (see each program)
+.coef p2
+.const one 0.99976
+.const mone -1.0
+.const half 0.5             ; with MIXS: ADRS = MIXS >> 9, FRC = its low 9 bits (the C side sets the offset)
+.const vgain 0.4
+.line ch 1100 fixed
+ira=mixs0 x=in y=in_gain
+twt=t10
+x=t10 y=one
+mwt=ch
+ira=mixs1 x=in y=half
+shift=3 adrl frcl
+mrd=ch+4>0 adreb
+mrd=ch+4>1 adreb nxadr
+ira=mems0 x=in y=one
+ira=mems0 x=in y=frc b=acc neg
+ira=mems1 x=in y=frc b=acc neg
+twt=t12
+ira=mixs2 x=in y=half
+shift=3 adrl frcl
+mrd=ch+4>2 adreb
+mrd=ch+4>3 adreb nxadr
+ira=mems2 x=in y=one
+ira=mems2 x=in y=frc b=acc neg
+ira=mems3 x=in y=frc b=acc neg
+twt=t14
+ira=mixs3 x=in y=half
+shift=3 adrl frcl
+mrd=ch+4>4 adreb
+mrd=ch+4>5 adreb nxadr
+ira=mems4 x=in y=one
+ira=mems4 x=in y=frc b=acc neg
+ira=mems5 x=in y=frc b=acc neg
+twt=t16
+x=t12 y=vgain
+x=t14 y=vgain b=acc
+x=t16 y=p1 b=acc
+x=t10 y=dry b=acc
+twt=t18
+x=t18 y=wet
+ewt=0 shift=1
