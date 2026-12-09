@@ -41,5 +41,6 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | Effect | What it is |
 |---|---|
 | [GuitarFM](GuitarSynth/GuitarFM/) | Polyphonic YM2612-style FM guitar synth: an FFT tracker finds up to six notes, each gets a four-operator FM voice in one of the chip's eight algorithms, with pick-driven brightness, six patches, arp/harmony, vibrato, a depth LFO, console delay and a lead/clean guitar lane |
+| [ConsoleSynth](GuitarSynth/ConsoleSynth/) | Polyphonic NES (2A03) guitar synth: two pulse channels through the chip's 11-bit timer and 4-bit volumes, its 32-step triangle as a sub, DPCM percussion that lands on your picking hand, and a 6581-style multimode filter on a footswitch. Eight voices that change the pulse pair, duty macro, guitar lane tone and filter together, plus harmony, arp, stepped vibrato, frame-quantised echo and portamento |
 
 Questions or ideas: veepedaldude@gmail.com
