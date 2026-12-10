@@ -1,4 +1,4 @@
-# GuitarDistOctaveGrain
+# Parasite Distortion
 
 A gated square-wave fuzz with octaves, a parallel wavefolder, and a three-voice grain pitch shifter, all run through a SID-style filter and a 6-bit console DAC. It ranges from buzzy, chip-style fuzz to stacked chord clouds above and below your note.
 

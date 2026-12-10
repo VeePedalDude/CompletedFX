@@ -6,7 +6,8 @@
 // -----------------------------------------------------------------------------
 /**
  * ============================================================================
- * GUITAR DISTORTION + OCTAVE FX + PARALLEL WAVEFOLDER + GRAIN PITCH SHIFT
+ * PARASITE DISTORTION
+ * Guitar distortion + octave FX + parallel wavefolder + grain pitch shift
  * ============================================================================
  *
  * SIGNAL FLOW:

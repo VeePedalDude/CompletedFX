@@ -41,7 +41,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 
 | Effect | What it is |
 |---|---|
-| [GuitarDistOctaveGrain](Saturation/GuitarDistOctaveGrain/) | Gated square-wave fuzz with octave down/up, a parallel wavefolder and three grain voices that stack free intervals or chord shapes around your note, through a SID-style filter and a 6-bit console DAC, with a five-target LFO |
+| [Parasite Distortion](Saturation/ParasiteDistortion/) | Gated square-wave fuzz with octave down/up, a parallel wavefolder and three grain voices that stack free intervals or chord shapes around your note, through a SID-style filter and a 6-bit console DAC, with a five-target LFO |
 
 ## Guitar synths
 
