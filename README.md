@@ -22,6 +22,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | Effect | What it is |
 |---|---|
 | [CemeteryDelay](Delay/CemeteryDelay/) | Bold delay with the cemetery IR's echo pattern on a Busy knob, plus a grain delay that smears from a clean echo into a cloud, with pitch modes and four routings between the two |
+| [Musica Mundana](Delay/MusicaMundana/) | A delay whose repeats bloom into a chorus that widens with every echo, with a golden second line, three grain delays (smooth, scattered, sliced) with pitch and reverse, freeze, a purge footswitch and a layer of sacred numbers underneath |
 
 ## Modulation
 
