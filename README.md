@@ -57,5 +57,6 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | Effect | What it is |
 |---|---|
 | [Cochlea](Experimental/Cochlea/) | A halo of resonators poised at the edge of oscillation, like the hair cells in your ear, sustaining only the partials of the note you play, with a tempo-locked bowed swell, a smeared delay, Freeze, Infinite and a FreqOut-style feedback voice |
+| [NES Grain Shimmer](Experimental/NESGrainShimmer/) | Three-voice grain shimmer (octave down, fifth, two octaves up) through console-style saturation, with a parallel sub and octave up, a violin-bow swell for string-machine pads and a hold-to-capture Freeze loop |
 
 Questions or ideas: veepedaldude@gmail.com
