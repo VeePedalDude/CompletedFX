@@ -2,7 +2,7 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `GuitarSynth/`, `Saturation/` and so on), and each effect gets its own folder:
+Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
 
 - `Name.ino`: the sketch, for the Arduino IDE + DaisyDuino
 - `Name.txt`: a plain-text copy of the sketch
@@ -51,5 +51,11 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [GuitarFM](GuitarSynth/GuitarFM/) | Polyphonic YM2612-style FM guitar synth: an FFT tracker finds up to six notes, each gets a four-operator FM voice in one of the chip's eight algorithms, with pick-driven brightness, six patches, arp/harmony, vibrato, a depth LFO, console delay and a lead/clean guitar lane |
 | [GuitarJuno](GuitarSynth/GuitarJuno/) | Polyphonic Juno-style analog synth: an FFT tracker finds up to six notes, each getting a DCO (saw, pulse with PWM, sub), a 24 dB/oct resonant filter, an envelope and the BBD chorus. Pitch is handed over continuously rather than as MIDI notes, so bends and vibrato come through, and a LIFE stage puts back the attack bloom and drift a real string has. Eight patches, arp/harmony, LFO-to-filter and a lead/clean guitar lane |
 | [ConsoleSynth](GuitarSynth/ConsoleSynth/) | Polyphonic NES (2A03) guitar synth: two pulse channels through the chip's 11-bit timer and 4-bit volumes, its 32-step triangle as a sub, DPCM percussion that lands on your picking hand, and a 6581-style multimode filter on a footswitch. Eight voices that change the pulse pair, duty macro, guitar lane tone and filter together, plus harmony, arp, stepped vibrato, frame-quantised echo and portamento |
+
+## Experimental
+
+| Effect | What it is |
+|---|---|
+| [Cochlea](Experimental/Cochlea/) | A halo of resonators poised at the edge of oscillation, like the hair cells in your ear, sustaining only the partials of the note you play, with a tempo-locked bowed swell, a smeared delay, Freeze, Infinite and a FreqOut-style feedback voice |
 
 Questions or ideas: veepedaldude@gmail.com
