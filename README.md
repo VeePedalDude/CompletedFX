@@ -2,7 +2,7 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `GuitarSynth/`, `Drive/` and so on), and each effect gets its own folder:
+Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `GuitarSynth/`, `Saturation/` and so on), and each effect gets its own folder:
 
 - `Name.ino`: the sketch, for the Arduino IDE + DaisyDuino
 - `Name.txt`: a plain-text copy of the sketch
@@ -36,6 +36,12 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [Dying Light](Modulation/DyingLight/) | Spectral flanger: 16 FFT zones, each comb swept by its own firefly oscillator. Coupling pulls the swarm from free shimmer into one locked jet, with a pulse-coupled Flash mode, Phase mode, Pitch lock, Scatter and a drive that breathes with the flock |
 | [SaturnMod](Modulation/SaturnMod/) | The Sega Saturn sound chip (SCSP) from SaturnVerb running nine modulation programs: chorus, flanger, vibrato, phaser, tremolo, harmonic trem, ring mod, rotary and detune, with seven scrollable LFO shapes, tap tempo, a rate ramp and a Saturn-themed boost |
 | [ZETA](Modulation/ZETA/) | Riemann-zeta modulation engine: one engine driving chorus, phaser, tremolo and a coloured resonant filter, from plain sine motion to never-repeating complexity, with a drive that breathes with it and an audio-rate layer on FS2 |
+
+## Saturation
+
+| Effect | What it is |
+|---|---|
+| [GuitarDistOctaveGrain](Saturation/GuitarDistOctaveGrain/) | Gated square-wave fuzz with octave down/up, a parallel wavefolder and three grain voices that stack free intervals or chord shapes around your note, through a SID-style filter and a 6-bit console DAC, with a five-target LFO |
 
 ## Guitar synths
 
