@@ -1,0 +1,178 @@
+NEURON FUZZ - signal flow and modulation map
+Daisy Seed / PedalPCB Terrarium, DaisyDuino, 48 kHz mono (out[0] mirrored to out[1])
+Created by VeePedalDude - veepedaldude@gmail.com
+
+=== CONTROLS ===
+  A1 DRIVE       input into the network. Nothing else.
+  A2 LOW         low path gain (and low fold depth); also sets sub amount when SUB is on
+  A3 HIGH        high path gain (and high fold depth); also sets octave amount when OCTAVE is on
+  A4 TONE        ladder cutoff - the floor the cut neuron sweeps up from
+  A5 RESONANCE   resonance. Nothing else. (SW3 voice rides it.)
+  A6 LEVEL       output, -36..+6 dB
+  SW1 D7   OCTAVE   Green Ringer octave up, amount follows A3
+  SW2 D8   SUB      flip-flop octave down, amount follows A2
+  SW3 D9   VOICE    audio-rate neuron in the ladder feedback (speaks while you play; free-runs above ~85% of A5)
+  SW4 D10  CALLOSUM each hemisphere modulates the other
+  FS1 D25  tap = bypass on/off; hold = momentary, restored on release
+  FS2 D26  hold = EEG ring modulation (carrier = spike population read by two electrodes)
+
+=== SIGNAL FLOW ===
+
+  in[0]
+   |-> [0] DC block 15.0 Hz
+   |-> [1] SENSORS (clean tap, before any distortion, 48 kHz): fast/slow envelopes, attack = fast - slow,
+   |        low band env (LP 250.0 Hz), high band env + high attack (HP 1500.0 Hz) -> neuron cluster every 16 samples
+   |-> [7] SPIKE LAYER (48 kHz): split @ 450.0 Hz -> one integrate-and-fire neuron per band
+   |        membrane gain = spike_gain x A1 drive x A2/A3 path gain; threshold 0.6, refractory 0.35 ms;
+   |        each fire = +/- pulse (0.25 ms decay) -> two-pole LP 3500.0 Hz -> into that hemisphere's folder
+   |-> [1b] tighten HP 70.0 Hz -> A1 drive (4.0..32.0 dB) + hit -> 2x halfband up (96 kHz)
+   |        -> asymmetric soft clip (asymmetry moves with the sustain neuron)
+   |        -> [2] split @ 450.0 Hz (complementary)
+   |             LOW : (low + 0.3 x high) x A2 gain -> asym clip -> sine fold (+ low spikes) -> LP 2800.0 Hz -> DC block
+   |             HIGH: (high + 0.15 x low) x A3 gain -> asym clip -> sine fold (+ high spikes) -> sine fold -> HP 220.0 Hz -> DC block
+   |        -> summed ------------------------------------------------------- 2x halfband down (48 kHz)
+   |-> [5b] SUB (SW2): LP 260.0 Hz tap -> hysteresis comparator -> holdoff + period validation -> confidence
+   |        -> square / 2 -> LP 350.0 Hz -> x confidence x A2 x sub neuron
+   |-> [5a] OCTAVE (SW1): band 250.0..2000.0 Hz -> level normaliser -> full-wave rectify -> x A3 x oct neuron
+   |-> [1c] attack accent (hit neuron, up to +2.0 dB)
+   |-> [4] LADDER: 4 one-poles, tanh input, saturating resonance; SW3 adds the voice neuron to the feedback
+   |-> [6] EEG RING MOD (FS2): 4 integrate-and-fire neurons fire at 90.0..1400.0 Hz (detuned x1.27 each), set by
+   |        low motor, high motor, attacks and the fuzz spike rate (fatigue slows them); each spike is read as
+   |        its postsynaptic potential; electrodes: (n0 + n2) - (n1 + n3) -> LP 1500.0 Hz -> normalised -> carrier
+   |-> [8] DC block -> A6 level -> peak limiter (0.89, 120.0 ms) -> ceiling 0.98 -> FS1 bypass -> out
+
+  FATIGUE: the fatigue neuron (2500.0 ms up / 3000.0 ms down) integrates spike firing and sustained playing.
+  Fully fatigued it takes -5.0 dB off A1 drive, 35% of fold depth, 50% of spike depth and 60% of
+  resonance (and the SW3 voice). fatigue_depth = 0 switches it off.
+
+=== UPDATE RATES ===
+  audio, 48 kHz : sensors, spike neurons, EEG population, sub, octave, ladder, SW3 voice neuron, output
+  audio, 96 kHz : first clipper, split, both hemisphere clippers and folders
+  control, 3 kHz: neurons, connections, signal readouts, destination targets, EEG firing rates
+  glide, 48 kHz : every destination glides to its target (3 ms one-pole)
+  writes        : clamped to range, used at the next 3 kHz tick, then glided
+
+=== READABLE SIGNALS (3 kHz) ===
+  env_raw    0..~4       fast input envelope, linear peak
+  env_fast   0..4        fast envelope / ENV_REF
+  env_slow   0..4        slow envelope / ENV_REF
+  attack     0..4        max(0, env_fast - env_slow)
+  env_low    0..4        low band envelope
+  env_high   0..4        high band envelope
+  atk_high   0..4        high band attack
+  hemi_low   0..1        low hemisphere output envelope
+  hemi_high  0..1        high hemisphere output envelope
+  fb_level   0..1        ladder feedback envelope
+  ff_conf    0..1        sub tracking confidence
+  fire_rate  0..1        spike firing rate, fraction of the refractory ceiling
+  eeg        0..1        EEG readout level
+  eeg_hz     Hz          firing rate of EEG neuron 0
+  lim_gr     <= 0 dB     limiter gain reduction
+  <neuron>.out  neuron output (-1..1)     <neuron>.sum  input sum incl. bias
+
+=== READABLE DESTINATIONS (effective value after modulation) ===
+  s1_gain_db s1_clip_pos s1_clip_neg low_drive_db low_fold low_bias high_drive_db high_fold high_bias
+  oct_return sub_return sub_drive ff_thr cutoff_hz res ladder_drive_db fb_sat fb_voice level_db accent
+
+=== WRITABLE PARAMETERS (name, default, min..max) - 3 kHz ===
+  s1_gain_min_db            4.0   0.0 .. 20.0
+  s1_gain_max_db           32.0   20.0 .. 44.0
+  s1_hit_db                 6.0   0.0 .. 12.0
+  s1_settle_db              0.0   0.0 .. 9.0
+  s1_clip                   0.8   0.3 .. 1.2
+  s1_asym_base              0.2   0.0 .. 0.8
+  s1_asym_sense             0.4   0.0 .. 0.8
+  low_shelf_leak            0.3   0.0 .. 1.0
+  high_shelf_leak          0.15   0.0 .. 1.0
+  low_drive_db              4.0   -9.0 .. 9.0
+  high_drive_db             8.0   -9.0 .. 9.0
+  low_clip_pos              0.9   0.3 .. 1.2
+  low_clip_neg              0.6   0.3 .. 1.2
+  high_clip_pos            0.65   0.3 .. 1.2
+  high_clip_neg            0.85   0.3 .. 1.2
+  low_fold_max              2.5   0.0 .. 3.0
+  high_fold_max             3.0   0.0 .. 5.0
+  low_fold_bias            0.08   -0.5 .. 0.5
+  high_fold_bias           0.18   -0.5 .. 0.5
+  low_return                0.9   0.0 .. 1.5
+  high_return               0.7   0.0 .. 1.5
+  cc_lh_drive_db            0.0   -9.0 .. 9.0
+  cc_lh_fold                0.6   -1.0 .. 1.5
+  cc_lh_bias                0.1   -0.4 .. 0.4
+  cc_hl_drive_db           -4.0   -9.0 .. 9.0
+  cc_hl_fold                0.0   -1.0 .. 1.5
+  cc_hl_bias                0.0   -0.4 .. 0.4
+  oct_return                0.6   0.0 .. 1.2
+  oct_drive                 2.0   0.5 .. 6.0
+  sub_return                0.7   0.0 .. 1.2
+  sub_drive                 1.5   0.5 .. 4.0
+  cutoff_offset_oct         0.0   -3.0 .. 3.0
+  res_max                   3.4   0.0 .. 3.8
+  ladder_drive_db           0.0   -6.0 .. 12.0
+  fbsat_base                1.5   0.5 .. 4.0
+  fb_voice_max              1.2   0.0 .. 1.6
+  eeg_rest_hz              90.0   20.0 .. 200.0
+  eeg_max_hz             1400.0   300.0 .. 2400.0
+  eeg_synapse              0.15   0.0 .. 1.0
+  eeg_low_w                 1.0   0.0 .. 2.0
+  eeg_high_w                1.0   0.0 .. 2.0
+  eeg_wet                   1.0   0.0 .. 1.0
+  spike_mix_low             0.9   0.0 .. 1.0
+  spike_mix_high            0.9   0.0 .. 1.0
+  spike_gain                8.0   1.0 .. 12.0
+  fatigue_depth             1.0   0.0 .. 1.5
+
+=== NEURONS (writable: <name>.bias -2..2, <name>.atk / <name>.rel 0.1..5000 ms) - 3 kHz ===
+  name        bias    thr   gain  curve      atk ms   rel ms   role
+  hit          0.0   0.05    1.5  ACT_RELU      0.3     60.0   sensory: pick attack
+  sustain      0.0   0.10    1.0  ACT_RELU     30.0    400.0   sensory: held notes
+  low_motor    0.0   0.05    1.2  ACT_RELU      5.0    150.0   low hemisphere
+  high_motor   0.0   0.05    1.2  ACT_RELU      1.0     40.0   high hemisphere
+  cut          0.0   0.05    1.0  ACT_RELU      3.0    120.0   filter: sweep up from A4
+  res          0.2   0.00    1.0  ACT_TANH     10.0    200.0   filter: resonance
+  drive        0.0   0.05    1.0  ACT_RELU      2.0     80.0   filter: input drive
+  fbsat        0.0   0.02    1.5  ACT_RELU      5.0    100.0   filter: feedback saturation
+  oct          0.0   0.05    1.2  ACT_RELU      5.0    200.0   harmonic: octave up
+  sub          0.0   0.10    1.5  ACT_RELU     20.0    250.0   harmonic: sub
+  fatigue      0.0   0.15    1.5  ACT_RELU   2500.0   3000.0   slow: phrase-length tiredness
+  curve: ACT_RELU = 0..1 (rests at 0), ACT_TANH = -1..1.
+
+=== CONNECTIONS (writable: w.<n>, -4..4, sign = polarity) - 3 kHz ===
+  Every neuron input reads the previous tick, so reciprocal routes stay stable and deterministic.
+  w.0  S_ATTACK          -> N_HIT         2.0   pick attack -> hit
+  w.1  S_ENV_SLOW        -> N_SUSTAIN     1.2   slow envelope -> sustain
+  w.2  S_ENV_LOW         -> N_LOW         1.5   low band -> low motor
+  w.3  SRC_N(N_SUSTAIN)  -> N_LOW         0.5   sustain -> low motor
+  w.4  S_ENV_HIGH        -> N_HIGH        1.0   high band -> high motor
+  w.5  S_ATK_HIGH        -> N_HIGH        3.0   high attacks -> high motor
+  w.6  S_ENV_FAST        -> N_CUT         0.8   playing level -> cutoff
+  w.7  SRC_N(N_SUSTAIN)  -> N_RES         0.6   sustain -> resonance
+  w.8  SRC_N(N_HIT)      -> N_RES        -0.8   attacks duck resonance
+  w.9  S_ENV_FAST        -> N_DRIVE       1.0   level -> ladder drive
+  w.10 S_FB_LEVEL        -> N_FBSAT       1.5   feedback level -> feedback saturation (closed loop)
+  w.11 S_ENV_HIGH        -> N_OCT         1.0   high band -> octave return
+  w.12 SRC_N(N_HIT)      -> N_OCT         0.5   attacks -> octave return
+  w.13 S_FF_CONF         -> N_SUB         1.0   tracking confidence -> sub return
+  w.14 S_ENV_LOW         -> N_SUB         0.5   low band -> sub return
+  w.15 SRC_N(N_HIT)      -> N_CUT         0.6   attacks open the filter
+  w.16 S_FIRE_RATE       -> N_FATIGUE     1.5   spike firing -> fatigue (counts events, like rev 8)
+  w.17 S_ENV_SLOW        -> N_FATIGUE     0.3   sustained playing -> fatigue
+
+=== FIXED NEURON -> DESTINATION ROUTES ===
+  hit        -> drive +6.0 dB, attack accent +2.0 dB
+  sustain    -> clip asymmetry +0.4
+  low_motor  -> low drive +4.0 dB, low fold x(1+0.5)
+  high_motor -> high drive +4.0 dB, high fold x(1+0.8)
+  SW4 low_motor(prev)  -> high fold x(1+0.6), high bias +0.1, high drive 0.0 dB  (cc_lh_*)
+  SW4 high_motor(prev) -> low drive -4.0 dB, low fold 0.0, low bias 0.0            (cc_hl_*)
+  cut        -> cutoff up to +1.0 oct above A4
+  res        -> resonance x(1+0.3); drive -> ladder drive +4.0 dB; fbsat -> feedback hardness x(1+1.0)
+  oct / sub  -> octave / sub return; sub also sub drive and threshold (bounded +/-0.15)
+  EEG        -> neuron 0 <- low_motor, 1 <- high_motor, 2 <- 0.7 hit + 0.3 sustain, 3 <- fuzz spike rate
+  fatigue    -> see FATIGUE above
+
+=== SERIAL ACCESS (optional) ===
+  Set ENABLE_SERIAL_MAP = true, choose USB CDC in the Arduino IDE, 115200 baud.
+  get <name>   e.g. get fire_rate   get fatigue.out   get cutoff_hz   get w.18
+  set <name> <value>   e.g. set spike_mix_high 0.5   set fatigue_depth 0   set w.5 -1.5
+  Writes are clamped to the ranges above. Sensor readings are read-only.

@@ -43,6 +43,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | Effect | What it is |
 |---|---|
 | [Parasite Distortion](Saturation/ParasiteDistortion/) | Gated square-wave fuzz with octave down/up, a parallel wavefolder and three grain voices that stack free intervals or chord shapes around your note, through a SID-style filter and a 6-bit console DAC, with a five-target LFO |
+| [Neuron Fuzz](Saturation/NeuronFuzz/) | Extreme asymmetric fuzz with stacked wavefolders, run by a small nervous system that listens to your playing and tires over a hard passage, with a resonant ladder filter, octave up, tracked sub, a feedback voice and an EEG ring modulator |
 
 ## Guitar synths
 
