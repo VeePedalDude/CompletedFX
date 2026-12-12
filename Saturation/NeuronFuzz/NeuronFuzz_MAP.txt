@@ -9,8 +9,8 @@ Created by VeePedalDude - veepedaldude@gmail.com
   A4 TONE        ladder cutoff - the floor the cut neuron sweeps up from
   A5 RESONANCE   resonance. Nothing else. (SW3 voice rides it.)
   A6 LEVEL       output, -36..+6 dB
-  SW1 D7   OCTAVE   Green Ringer octave up, amount follows A3
-  SW2 D8   SUB      flip-flop octave down, amount follows A2
+  SW1 D7   OCTAVE   grain octave up, amount follows A3
+  SW2 D8   SUB      grain octave down, amount follows A2
   SW3 D9   VOICE    audio-rate neuron in the ladder feedback (speaks while you play; free-runs above ~85% of A5)
   SW4 D10  CALLOSUM each hemisphere modulates the other
   FS1 D25  tap = bypass on/off; hold = momentary, restored on release
@@ -25,20 +25,32 @@ Created by VeePedalDude - veepedaldude@gmail.com
    |-> [7] SPIKE LAYER (48 kHz): split @ 450.0 Hz -> one integrate-and-fire neuron per band
    |        membrane gain = spike_gain x A1 drive x A2/A3 path gain; threshold 0.6, refractory 0.35 ms;
    |        each fire = +/- pulse (0.25 ms decay) -> two-pole LP 3500.0 Hz -> into that hemisphere's folder
+   |        the whole layer fades out as the input falls from -30.0 to -48.0 dBFS (no sputter on decays)
    |-> [1b] tighten HP 70.0 Hz -> A1 drive (4.0..32.0 dB) + hit -> 2x halfband up (96 kHz)
    |        -> asymmetric soft clip (asymmetry moves with the sustain neuron)
    |        -> [2] split @ 450.0 Hz (complementary)
-   |             LOW : (low + 0.3 x high) x A2 gain -> asym clip -> sine fold (+ low spikes) -> LP 2800.0 Hz -> DC block
-   |             HIGH: (high + 0.15 x low) x A3 gain -> asym clip -> sine fold (+ high spikes) -> sine fold -> HP 220.0 Hz -> DC block
+   |        -> [2b] HIGH-GAIN STAGE per band: +10.0 dB asym soft clip -> coupling HP (low 25.0 / high 120.0 Hz) + LP 6500.0 Hz
+   |             -> +8.0 dB hard-knee clip (low band -6.0 dB less gain); sags -4.0 dB when fatigued
+   |             LOW : (low + 0.3 x high + SUB) x A2 gain -> asym clip -> sine fold (+ low spikes) -> LP 2800.0 Hz -> DC block
+   |             HIGH: (high + 0.15 x low) crossfaded toward the OCTAVE (up to 1.0 at A3 max) x A3 gain
+   |                   -> asym clip -> sine fold (+ high spikes) -> sine fold -> HP 220.0 Hz -> DC block; level lifts as the octave engages
    |        -> summed ------------------------------------------------------- 2x halfband down (48 kHz)
-   |-> [5b] SUB (SW2): LP 260.0 Hz tap -> hysteresis comparator -> holdoff + period validation -> confidence
-   |        -> square / 2 -> LP 350.0 Hz -> x confidence x A2 x sub neuron
-   |-> [5a] OCTAVE (SW1): band 250.0..2000.0 Hz -> level normaliser -> full-wave rectify -> x A3 x oct neuron
+   |-> [5b] PITCH TRACKER: LP 260.0 Hz tap -> hysteresis comparator -> holdoff + period validation -> period, confidence
+   |-> [5] GRAIN OCTAVES: two granular shifters (x2 up, x0.5 down) on the clean input, 2 overlapping grains each.
+   |        Tracked notes: grains of whole periods (4.0), each new grain lands in phase with the one playing.
+   |        Grain neuron (attacks, spike rate, high attacks; fatigue calms it): shorter grains (x0.4), squarer
+   |        windows (taper 0.5 -> 0.03), size spray 0.35, phase scatter 0.8 of a period = grit.
+   |        DOWN (SW2) -> x A1 drive -> soft clip -> x A2 -> into the LOW hemisphere, before its clipper
+   |        UP (SW1)   -> x A1 drive -> soft clip -> HIGH hemisphere crossfades toward it with A3
    |-> [1c] attack accent (hit neuron, up to +2.0 dB)
    |-> [4] LADDER: 4 one-poles, tanh input, saturating resonance; SW3 adds the voice neuron to the feedback
    |-> [6] EEG RING MOD (FS2): 4 integrate-and-fire neurons fire at 90.0..1400.0 Hz (detuned x1.27 each), set by
    |        low motor, high motor, attacks and the fuzz spike rate (fatigue slows them); each spike is read as
    |        its postsynaptic potential; electrodes: (n0 + n2) - (n1 + n3) -> LP 1500.0 Hz -> normalised -> carrier
+   |-> [8a] GATE keyed from the CLEAN input: opens above -60.0 dBFS, closes below -66.0, hold 60.0 ms,
+   |        1.0 ms open / 120.0 ms close, floor -120.0 dB (gate_open_db moves both thresholds)
+   |        self-calibrating: learns the rig noise floor (hum/hiss) and opens 6.0 dB above it,
+   |        floor may rise 20 dB per 4.0 s; closed = mute. LED_2 lit while the gate is open
    |-> [8] DC block -> A6 level -> peak limiter (0.89, 120.0 ms) -> ceiling 0.98 -> FS1 bypass -> out
 
   FATIGUE: the fatigue neuron (2500.0 ms up / 3000.0 ms down) integrates spike firing and sustained playing.
@@ -46,8 +58,8 @@ Created by VeePedalDude - veepedaldude@gmail.com
   resonance (and the SW3 voice). fatigue_depth = 0 switches it off.
 
 === UPDATE RATES ===
-  audio, 48 kHz : sensors, spike neurons, EEG population, sub, octave, ladder, SW3 voice neuron, output
-  audio, 96 kHz : first clipper, split, both hemisphere clippers and folders
+  audio, 48 kHz : sensors, spike neurons, EEG population, pitch tracker, grain octaves, ladder, SW3 voice neuron, output
+  audio, 96 kHz : first clipper, split, high-gain stage, both hemisphere clippers and folders
   control, 3 kHz: neurons, connections, signal readouts, destination targets, EEG firing rates
   glide, 48 kHz : every destination glides to its target (3 ms one-pole)
   writes        : clamped to range, used at the next 3 kHz tick, then glided
@@ -63,7 +75,7 @@ Created by VeePedalDude - veepedaldude@gmail.com
   hemi_low   0..1        low hemisphere output envelope
   hemi_high  0..1        high hemisphere output envelope
   fb_level   0..1        ladder feedback envelope
-  ff_conf    0..1        sub tracking confidence
+  ff_conf    0..1        pitch tracking confidence
   fire_rate  0..1        spike firing rate, fraction of the refractory ceiling
   eeg        0..1        EEG readout level
   eeg_hz     Hz          firing rate of EEG neuron 0
@@ -102,15 +114,17 @@ Created by VeePedalDude - veepedaldude@gmail.com
   cc_hl_drive_db           -4.0   -9.0 .. 9.0
   cc_hl_fold                0.0   -1.0 .. 1.5
   cc_hl_bias                0.0   -0.4 .. 0.4
-  oct_return                0.6   0.0 .. 1.2
-  oct_drive                 2.0   0.5 .. 6.0
-  sub_return                0.7   0.0 .. 1.2
-  sub_drive                 1.5   0.5 .. 4.0
+  oct_return                1.0   0.0 .. 1.0
+  oct_drive                 1.0   0.5 .. 6.0
+  sub_return                1.5   0.0 .. 2.0
+  sub_drive                 1.0   0.5 .. 4.0
   cutoff_offset_oct         0.0   -3.0 .. 3.0
   res_max                   3.4   0.0 .. 3.8
   ladder_drive_db           0.0   -6.0 .. 12.0
   fbsat_base                1.5   0.5 .. 4.0
   fb_voice_max              1.2   0.0 .. 1.6
+  hg_gain1_db              10.0   0.0 .. 30.0
+  hg_gain2_db               8.0   0.0 .. 24.0
   eeg_rest_hz              90.0   20.0 .. 200.0
   eeg_max_hz             1400.0   300.0 .. 2400.0
   eeg_synapse              0.15   0.0 .. 1.0
@@ -121,6 +135,7 @@ Created by VeePedalDude - veepedaldude@gmail.com
   spike_mix_high            0.9   0.0 .. 1.0
   spike_gain                8.0   1.0 .. 12.0
   fatigue_depth             1.0   0.0 .. 1.5
+  gate_open_db            -60.0   -90.0 .. -30.0
 
 === NEURONS (writable: <name>.bias -2..2, <name>.atk / <name>.rel 0.1..5000 ms) - 3 kHz ===
   name        bias    thr   gain  curve      atk ms   rel ms   role
@@ -134,6 +149,7 @@ Created by VeePedalDude - veepedaldude@gmail.com
   fbsat        0.0   0.02    1.5  ACT_RELU      5.0    100.0   filter: feedback saturation
   oct          0.0   0.05    1.2  ACT_RELU      5.0    200.0   harmonic: octave up
   sub          0.0   0.10    1.5  ACT_RELU     20.0    250.0   harmonic: sub
+  grain        0.0   0.10    1.2  ACT_RELU      2.0    150.0   harmonic: grain grit / size
   fatigue      0.0   0.15    1.5  ACT_RELU   2500.0   3000.0   slow: phrase-length tiredness
   curve: ACT_RELU = 0..1 (rests at 0), ACT_TANH = -1..1.
 
@@ -152,11 +168,15 @@ Created by VeePedalDude - veepedaldude@gmail.com
   w.10 S_FB_LEVEL        -> N_FBSAT       1.5   feedback level -> feedback saturation (closed loop)
   w.11 S_ENV_HIGH        -> N_OCT         1.0   high band -> octave return
   w.12 SRC_N(N_HIT)      -> N_OCT         0.5   attacks -> octave return
-  w.13 S_FF_CONF         -> N_SUB         1.0   tracking confidence -> sub return
-  w.14 S_ENV_LOW         -> N_SUB         0.5   low band -> sub return
+  w.13 S_FF_CONF         -> N_SUB         0.5   tracking confidence -> sub return
+  w.14 S_ENV_LOW         -> N_SUB         1.0   low band -> sub return
   w.15 SRC_N(N_HIT)      -> N_CUT         0.6   attacks open the filter
   w.16 S_FIRE_RATE       -> N_FATIGUE     1.5   spike firing -> fatigue (counts events, like rev 8)
   w.17 S_ENV_SLOW        -> N_FATIGUE     0.3   sustained playing -> fatigue
+  w.18 SRC_N(N_HIT)      -> N_GRAIN       1.0   attacks -> short, gritty grains
+  w.19 S_FIRE_RATE       -> N_GRAIN       1.0   heavy spiking -> grittier grains
+  w.20 S_ATK_HIGH        -> N_GRAIN       0.5   high-band attacks -> grittier grains
+  w.21 SRC_N(N_FATIGUE)  -> N_GRAIN      -0.8   tired -> long, smooth grains
 
 === FIXED NEURON -> DESTINATION ROUTES ===
   hit        -> drive +6.0 dB, attack accent +2.0 dB
@@ -167,7 +187,9 @@ Created by VeePedalDude - veepedaldude@gmail.com
   SW4 high_motor(prev) -> low drive -4.0 dB, low fold 0.0, low bias 0.0            (cc_hl_*)
   cut        -> cutoff up to +1.0 oct above A4
   res        -> resonance x(1+0.3); drive -> ladder drive +4.0 dB; fbsat -> feedback hardness x(1+1.0)
-  oct / sub  -> octave / sub return; sub also sub drive and threshold (bounded +/-0.15)
+  oct / sub  -> octave crossfade / sub level; sub also sub drive and tracker threshold (bounded +/-0.15)
+  grain      -> grain length, window grit, size spray and phase scatter (see GRAIN OCTAVES)
+  fatigue    -> also sags the high-gain stage
   EEG        -> neuron 0 <- low_motor, 1 <- high_motor, 2 <- 0.7 hit + 0.3 sustain, 3 <- fuzz spike rate
   fatigue    -> see FATIGUE above
 

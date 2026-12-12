@@ -17,26 +17,28 @@
 //   A4 KNOB_4  TONE        ladder cutoff - the floor the neurons sweep up from
 //   A5 KNOB_5  RESONANCE   resonance. Nothing else. (SW3's voice rides it.)
 //   A6 KNOB_6  LEVEL       output, -36..+6 dB
-//   SW1 D7  (SWITCH_4)  OCTAVE  Green Ringer octave up, amount follows A3
-//   SW2 D8  (SWITCH_3)  SUB     flip-flop octave down, amount follows A2
+//   SW1 D7  (SWITCH_4)  OCTAVE  grain octave up, amount follows A3
+//   SW2 D8  (SWITCH_3)  SUB     grain octave down, amount follows A2
 //   SW3 D9  (SWITCH_2)  feedback voice: audio-rate neuron in the ladder's feedback path
 //                       (speaks while you play; above ~85% of A5 it keeps buzzing on its own)
 //   SW4 D10 (SWITCH_1)  corpus callosum: each hemisphere modulates the other
 //   FS1 D25  tap = bypass on/off; hold = momentary change, restored on release
 //   FS2 D26  hold = EEG ring modulation: electrodes read a small spiking population whose
 //            firing rates follow the network; their pulse trains are the carrier
-//   LED_1 D22 effect on        LED_2 D23 EEG ring mod engaged
+//   LED_1 D22 effect on        LED_2 D23 gate open (lit while held FS2 too)
 //
 // SIGNAL FLOW
 //   in -> [0 DC block] -> [1 sensors (clean tap)] -> [1b tighten + sensory gain + asym clip]
-//      -> [2 split @450 Hz] -> low hemisphere : A2 gain -> 2x OS asym clip -> fold (+ low spikes)
-//                                               -> LP -> DC block -> + [5b flip-flop sub]
-//                           -> high hemisphere: A3 gain -> 2x OS asym clip -> fold -> fold (+ high spikes)
-//                                               -> HP -> DC block -> + [5a Green Ringer]
+//      -> [2 split @450 Hz] -> low hemisphere : (low + [5 grain octave down]) x A2 gain
+//                                               -> 2x OS asym clip -> fold (+ low spikes) -> LP -> DC block
+//                           (each band first through [2b two high-gain stages])
+//                           -> high hemisphere: (high crossfaded toward [5 grain octave up]) x A3 gain
+//                                               -> 2x OS asym clip -> fold -> fold (+ high spikes) -> HP -> DC block
 //      -> [sum] -> [1c attack accent] -> [4 nonlinear 4-pole ladder (+SW3 neuron voice)]
-//      -> [6 FS2 EEG ring mod: fuzz x spike-train readout] -> [8 DC block, level, limiter] -> FS1 bypass -> out
+//      -> [6 FS2 EEG ring mod: fuzz x spike-train readout] -> [8a gate keyed from the clean input]
+//      -> [8 DC block, level, limiter] -> FS1 bypass -> out
 //   Neuron cluster (3 kHz): sensory (hit, sustain), hemisphere motors (low, high),
-//   filter (cut, res, drive, fbsat), harmonic (oct, sub), fatigue. Destinations
+//   filter (cut, res, drive, fbsat), harmonic (oct, sub, grain), fatigue. Destinations
 //   glide at 48 kHz. Two integrate-and-fire spike neurons (one per hemisphere) turn
 //   each band into a band-limited pulse train that roughens the folders; their firing
 //   rate feeds the fatigue neuron, which backs off drive, folding, spikes and resonance
@@ -241,13 +243,37 @@ const float FBV_INPUT_GAIN    = 4.0f;    // ladder output into the voice neuron.
 const float FBV_GATE_SENS     = 3.0f;    // how quickly playing opens the voice (x fast envelope). Safe 1..10
 const float FBV_FREE_RUN      = 0.85f;   // A5 above this lets the voice keep buzzing with no input. Safe 0.6..1
 
-// --- 5 Harmonic generators -------------------------------------------------------------------
-const float GR_LO_HZ          = 250.0f;  // Hz. Green Ringer tap, highpass. Safe 100..600
-const float GR_HI_HZ          = 2000.0f; // Hz. Green Ringer tap, lowpass. Safe 1000..5000
-const float GR_AGC_MS         = 15.0f;   // ms. Level normaliser release into the rectifier. Safe 5..80
-const float GR_DRIVE          = 2.0f;    // drive after the rectifier. Safe 0.5..6
-const float GR_RETURN         = 0.6f;    // octave-up return at A3 = max (SW1 on). Safe 0..1.2
-const float FF_TAP_HZ         = 260.0f;  // Hz. Flip-flop tap lowpass (removes harmonics). Safe 120..500
+// --- 5 Grain octaves ------------------------------------------------------------------------
+// Octave up (x2) and octave down (x0.5) are granular pitch shifters reading the clean input.
+// Grains are sized in whole periods when the pitch tracker is confident (cleaner shifts),
+// otherwise GRAIN_MS. The grain neuron shapes them: on attacks and heavy spiking it shortens
+// the grains, squares off the windows (grit) and sprays the sizes; when tired the grains
+// grow long and smooth.
+const float GRAIN_MS          = 30.0f;   // ms. Grain length when the pitch isn't tracked. Safe 10..40
+const float GRAIN_PERIODS     = 4.0f;    // grain length in whole periods when tracked (the octave-down
+                                         // uses an even count so its grains line up). Safe 2..8
+const float GRAIN_MIN_MS      = 4.0f;    // ms. Shortest grain. Safe 2..10
+const float GRAIN_MAX_MS      = 80.0f;   // ms. Longest grain. Safe 20..100
+const float GRAIN_TAPER_SMOOTH = 0.5f;   // window taper at rest (0.5 = Hann, smooth). Safe 0.2..0.5
+const float GRAIN_TAPER_GRIT  = 0.03f;   // window taper at full grain-neuron drive (near square = grit). Safe 0.005..0.2
+const float GRAIN_SHRINK      = 0.4f;    // grain length scale at full drive (shorter = buzzier). Safe 0.1..1
+const float GRAIN_SPRAY       = 0.35f;   // random grain-length spread at full drive (fraction). Safe 0..0.8
+const float GRAIN_SCATTER     = 0.8f;    // random grain phase (fraction of a period) at full drive. At rest the
+                                         // grains land in phase (clean octave); scattered they grind. Safe 0..1
+const float OCT_UP_LO_HZ      = 120.0f;  // Hz. Octave-up input band, highpass. Safe 60..400
+const float OCT_UP_HI_HZ      = 2000.0f; // Hz. Octave-up input band, lowpass. Safe 800..5000
+const float OCT_DOWN_HI_HZ    = 900.0f;  // Hz. Octave-down input lowpass. Safe 300..2000
+const float SUB_TONE_HZ       = 600.0f;  // Hz. Octave-down output lowpass. Safe 200..1500
+const float GR_DRIVE          = 1.0f;    // octave-up drive into its soft clip (x A1 drive). Safe 0.2..4
+const float GR_RETURN         = 1.0f;   // how far the high hemisphere crossfades to the octave at A3 = max
+                                         // (SW1 on; 1 = octave only). Safe 0..1
+const float GR_LEVEL          = 1.5f;    // octave signal level into the high clipper. Safe 0.2..2
+const float OCT_GATE_SENS     = 5.0f;    // how quickly playing opens the octave (x octave neuron). Safe 1..10
+const float OCT_LIFT          = 1.0f;    // high hemisphere level lift as the octave engages (1 = up to x2). Safe 0..2
+const float FF_DRIVE          = 1.0f;    // octave-down drive into its soft clip (x A1 drive). Safe 0.2..4
+const float FF_RETURN         = 1.5f;    // sub level into the low clipper at A2 = max (SW2 on). Safe 0..2
+// Pitch tracker (sizes the grains; its confidence also feeds the sub neuron)
+const float FF_TAP_HZ         = 260.0f;  // Hz. Tracker tap lowpass (removes harmonics). Safe 120..500
 const float FF_MIN_HZ         = 28.0f;   // Hz. Lowest pitch accepted (7-string low B = 31 Hz). Safe 20..60
 const float FF_MAX_HZ         = 420.0f;  // Hz. Highest pitch accepted. Safe 200..800
 const float FF_THR_FRAC       = 0.3f;    // hysteresis, fraction of the tap envelope. Safe 0.1..0.6
@@ -257,10 +283,7 @@ const float FF_PERIOD_TOL     = 0.15f;   // period may change this much between 
 const float FF_HOLDOFF        = 0.75f;   // ignore re-triggers sooner than this x the last period. Safe 0.5..0.9
 const float FF_CONF_UP        = 0.25f;   // confidence gained per valid cycle. Safe 0.05..0.5
 const float FF_CONF_DOWN      = 0.35f;   // confidence lost per invalid cycle. Safe 0.05..0.6
-const float FF_CONF_MS        = 30.0f;   // ms. Sub fade as confidence moves. Safe 5..100
-const float FF_TONE_HZ        = 350.0f;  // Hz. Sub tone lowpass. Safe 150..800
-const float FF_DRIVE          = 1.5f;    // sub drive into its soft clip. Safe 0.5..4
-const float FF_RETURN         = 0.7f;    // sub return at A2 = max (SW2 on). Safe 0..1.2
+const float FF_CONF_MS        = 30.0f;   // ms. Confidence smoothing. Safe 5..100
 
 // --- 6 EEG ring modulation (FS2) --------------------------------------------------------------
 // A small population of integrate-and-fire neurons ("cortex") fires at rates set by the
@@ -288,6 +311,19 @@ const float EEG_WET           = 1.0f;    // ring mod depth with FS2 held (1 = no
 const float EEG_MAKEUP        = 1.4f;    // level makeup for the ring-modded sound. Safe 0.5..3
 const float EEG_FADE_MS       = 25.0f;   // ms. FS2 crossfade. Safe 5..100
 
+// --- 2b High-gain stage (in front of the hemispheres) --------------------------------------------
+// Each band gets two cascaded gain stages right after the split, the way a high-gain
+// distortion pedal is built: an asymmetric first stage, coupling filters, then a harder
+// second clipper. The hemisphere clippers and folders then get hit by that richer signal.
+const float HG_GAIN1_DB       = 10.0f;   // dB. Stage 1 gain. Safe 0..30
+const float HG_ASYM           = 0.25f;   // stage 1 asymmetry (0 = symmetric). Safe 0..0.6
+const float HG_COUPLE_HZ      = 120.0f;  // Hz. High band interstage coupling highpass. Safe 30..400
+const float HG_LOW_COUPLE_HZ  = 25.0f;   // Hz. Low band interstage coupling (keeps the sub). Safe 15..100
+const float HG_SMOOTH_HZ      = 6500.0f; // Hz. Interstage lowpass (tames fizz between the stages). Safe 2000..12000
+const float HG_GAIN2_DB       = 8.0f;    // dB. Stage 2 gain. Safe 0..24
+const float HG_LOW_DB         = -6.0f;   // dB. Low band gain relative to the high band (less = tighter lows). Safe -18..6
+const float FATIGUE_HG_DB     = -4.0f;   // dB off both stages when fully fatigued (it sags). Safe -12..0
+
 // --- 7 Spike layer + fatigue -------------------------------------------------------------------------
 const float SPIKE_GAIN        = 8.0f;    // band signal into each spike neuron's membrane (x path gain). Safe 1..12
 const float SPIKE_LEAK_MS     = 0.5f;    // ms. Membrane leak. Safe 0.1..3
@@ -296,6 +332,9 @@ const float SPIKE_REFRACT_MS  = 0.35f;   // ms. Dead time after a spike (caps th
 const float SPIKE_DECAY_MS    = 0.25f;   // ms. Spike pulse decay. Safe 0.05..2
 const float SPIKE_LP_HZ       = 3500.0f; // Hz. Two-pole band limit on the pulse train. Safe 1000..8000
 const float SPIKE_MIX_LOW     = 0.9f;   // spike depth into the low folder. Safe 0..1
+const float SPIKE_FADE_HI_DB  = -30.0f;  // dBFS input. Spikes fully active above this. Safe -45..-10
+const float SPIKE_FADE_LO_DB  = -48.0f;  // dBFS input. Spikes silent below this, so a dying note doesn't
+                                         // leave them firing sparsely (audible flutter). Safe -70..-30
 const float SPIKE_MIX_HIGH    = 0.9f;   // spike depth into the high folders. Safe 0..1
 const float FATIGUE_DEPTH     = 1.0f;    // 0 = fatigue off. Safe 0..1.5
 const float FATIGUE_GAIN_DB   = -5.0f;   // dB off the drive when fully fatigued. Safe -12..0
@@ -310,6 +349,17 @@ const float OUT_DC_HZ         = 10.0f;   // Hz. Final DC block
 const float LIM_THRESH        = 0.89f;   // limiter threshold (-1 dBFS). Safe 0.5..0.95
 const float LIM_REL_MS        = 120.0f;  // ms. Limiter release. Safe 20..500
 const float LIM_CEIL          = 0.98f;   // absolute output ceiling
+// Output gate, keyed from the CLEAN input (before any distortion), so nothing the fuzz does
+// itself - ringing, neuron modulation, noise lifted by the gain - can hold it open.
+const float GATE_OPEN_DB      = -60.0f;  // dBFS. Lowest opening threshold (quiet rigs). Safe -80..-40
+const float GATE_CLOSE_DB     = -66.0f;  // dBFS. Closing threshold at that setting (hysteresis). Safe -86..-46
+const float GATE_MARGIN_DB    = 6.0f;    // dB. The gate learns your rig's noise floor (hum, hiss) while you
+                                         // are not playing and opens this far above it. Safe 4..20
+const float GATE_LEARN_S      = 4.0f;    // s. How slowly the learned floor may rise. Safe 1..20
+const float GATE_HOLD_MS      = 60.0f;   // ms. Stays open this long after the input drops. Safe 0..300
+const float GATE_ATTACK_MS    = 1.0f;    // ms. Opening speed. Safe 0.1..10
+const float GATE_RELEASE_MS   = 120.0f;  // ms. Closing fade. Safe 20..1000
+const float GATE_FLOOR_DB     = -120.0f; // dB. How far it closes (-120 = mute). Safe -120..-20
 
 // --- Footswitches / map ---------------------------------------------------------------------------------
 const float FS1_HOLD_MS       = 400.0f;  // ms. Hold FS1 longer than this = momentary (restores on release)
@@ -320,8 +370,8 @@ const bool  ENABLE_SERIAL_MAP = false;   // true = read/write the MOD MAP over U
 // =============================================================================
 // The toggles are numbered by pin: SW1 = D7 ... SW4 = D10.
 // TerrariumDuino numbers them the other way (SWITCH_1 = D10), so:
-const int SW_OCTAVE   = SWITCH_4;   // SW1 / D7   Green Ringer octave up
-const int SW_SUB      = SWITCH_3;   // SW2 / D8   flip-flop octave down
+const int SW_OCTAVE   = SWITCH_4;   // SW1 / D7   grain octave up
+const int SW_SUB      = SWITCH_3;   // SW2 / D8   grain octave down
 const int SW_FB_VOICE = SWITCH_2;   // SW3 / D9   nonlinear filter feedback voice
 const int SW_CALLOSUM = SWITCH_1;   // SW4 / D10  corpus callosum modulation
 // Knobs: A1 KNOB_1 drive, A2 KNOB_2 low, A3 KNOB_3 high, A4 KNOB_4 tone,
@@ -337,13 +387,13 @@ const int SW_CALLOSUM = SWITCH_1;   // SW4 / D10  corpus callosum modulation
 //     env_fast  0..4    fast envelope / ENV_REF        env_slow  slow envelope / ENV_REF
 //     attack    0..4    max(0, env_fast - env_slow)    env_low / env_high  band envelopes / ENV_REF
 //     atk_high  0..4    high-band attack               hemi_low / hemi_high  hemisphere output envelopes
-//     fb_level  0..1    ladder feedback envelope        ff_conf  0..1 flip-flop tracking confidence
+//     fb_level  0..1    ladder feedback envelope        ff_conf  0..1 pitch tracking confidence
 //     fire_rate 0..1    spike firing rate (fraction of the refractory ceiling)
 //     eeg       0..1    EEG readout level (before normalising)
 //     eeg_hz    Hz      firing rate of EEG neuron 0 (the population moves together)
 //     lim_gr    dB limiter gain reduction (<= 0)
 //   Neurons ("<name>.out" -1..1, "<name>.sum" input sum incl. bias), 3 kHz:
-//     hit sustain low_motor high_motor cut res drive fbsat oct sub fatigue
+//     hit sustain low_motor high_motor cut res drive fbsat oct sub grain fatigue
 //   Destinations ("<dest>" effective value after modulation, smoothed at 48 kHz):
 //     s1_gain_db s1_clip_pos s1_clip_neg low_drive_db low_fold low_bias high_drive_db
 //     high_fold high_bias oct_return sub_return sub_drive ff_thr cutoff_hz res ladder_drive_db
@@ -366,7 +416,7 @@ const char* const SIGNAL_NAMES[S_COUNT] = {
 };
 
 enum NeuronId {
-  N_HIT, N_SUSTAIN, N_LOW, N_HIGH, N_CUT, N_RES, N_DRIVE, N_FBSAT, N_OCT, N_SUB, N_FATIGUE,
+  N_HIT, N_SUSTAIN, N_LOW, N_HIGH, N_CUT, N_RES, N_DRIVE, N_FBSAT, N_OCT, N_SUB, N_GRAIN, N_FATIGUE,
   N_COUNT
 };
 enum Activation { ACT_RELU, ACT_TANH };   // RELU = 0..1 (rest at 0), TANH = -1..1
@@ -383,8 +433,8 @@ enum ParamId {
   P_CC_LH_DRIVE_DB, P_CC_LH_FOLD, P_CC_LH_BIAS, P_CC_HL_DRIVE_DB, P_CC_HL_FOLD, P_CC_HL_BIAS,
   P_GR_RETURN, P_GR_DRIVE, P_FF_RETURN, P_FF_DRIVE,
   P_CUTOFF_OFFSET_OCT, P_RES_MAX, P_LADDER_DRIVE_DB, P_FBSAT_BASE, P_FBV_GAIN_MAX,
-  P_EEG_REST_HZ, P_EEG_MAX_HZ, P_EEG_SYNAPSE,
-  P_EEG_LOW_W, P_EEG_HIGH_W, P_EEG_WET, P_SPIKE_MIX_LOW, P_SPIKE_MIX_HIGH, P_SPIKE_GAIN, P_FATIGUE_DEPTH,
+  P_HG_GAIN1_DB, P_HG_GAIN2_DB, P_EEG_REST_HZ, P_EEG_MAX_HZ, P_EEG_SYNAPSE,
+  P_EEG_LOW_W, P_EEG_HIGH_W, P_EEG_WET, P_SPIKE_MIX_LOW, P_SPIKE_MIX_HIGH, P_SPIKE_GAIN, P_FATIGUE_DEPTH, P_GATE_OPEN_DB,
   P_COUNT
 };
 struct ParamDef { const char* name; float def, lo, hi; };
@@ -403,16 +453,18 @@ const ParamDef PARAMS[P_COUNT] = {
   {"cc_lh_drive_db", CC_LH_DRIVE_DB, -9.0f, 9.0f},  {"cc_lh_fold", CC_LH_FOLD, -1.0f, 1.5f},
   {"cc_lh_bias", CC_LH_BIAS, -0.4f, 0.4f},          {"cc_hl_drive_db", CC_HL_DRIVE_DB, -9.0f, 9.0f},
   {"cc_hl_fold", CC_HL_FOLD, -1.0f, 1.5f},          {"cc_hl_bias", CC_HL_BIAS, -0.4f, 0.4f},
-  {"oct_return", GR_RETURN, 0.0f, 1.2f},            {"oct_drive", GR_DRIVE, 0.5f, 6.0f},
-  {"sub_return", FF_RETURN, 0.0f, 1.2f},            {"sub_drive", FF_DRIVE, 0.5f, 4.0f},
+  {"oct_return", GR_RETURN, 0.0f, 1.0f},            {"oct_drive", GR_DRIVE, 0.5f, 6.0f},
+  {"sub_return", FF_RETURN, 0.0f, 2.0f},            {"sub_drive", FF_DRIVE, 0.5f, 4.0f},
   {"cutoff_offset_oct", 0.0f, -3.0f, 3.0f},         {"res_max", RES_MAX, 0.0f, 3.8f},
   {"ladder_drive_db", LADDER_DRIVE_DB, -6.0f, 12.0f}, {"fbsat_base", FBSAT_BASE, 0.5f, 4.0f},
   {"fb_voice_max", FBV_GAIN_MAX, 0.0f, 1.6f},
+  {"hg_gain1_db", HG_GAIN1_DB, 0.0f, 30.0f},        {"hg_gain2_db", HG_GAIN2_DB, 0.0f, 24.0f},
   {"eeg_rest_hz", EEG_REST_HZ, 20.0f, 200.0f},      {"eeg_max_hz", EEG_MAX_HZ, 300.0f, 2400.0f},
   {"eeg_synapse", EEG_SYNAPSE, 0.0f, 1.0f},         {"eeg_low_w", EEG_LOW_WEIGHT, 0.0f, 2.0f},
   {"eeg_high_w", EEG_HIGH_WEIGHT, 0.0f, 2.0f},      {"eeg_wet", EEG_WET, 0.0f, 1.0f},
   {"spike_mix_low", SPIKE_MIX_LOW, 0.0f, 1.0f},     {"spike_mix_high", SPIKE_MIX_HIGH, 0.0f, 1.0f},
   {"spike_gain", SPIKE_GAIN, 1.0f, 12.0f},          {"fatigue_depth", FATIGUE_DEPTH, 0.0f, 1.5f},
+  {"gate_open_db", GATE_OPEN_DB, -90.0f, -30.0f},
 };
 volatile float param[P_COUNT];
 
@@ -516,12 +568,13 @@ Neuron neuron[N_COUNT] = {
   {"fbsat",      0.0f,  0.02f, 1.5f, ACT_RELU,   5.0f,  100.0f, 0, 0, 0, 0},  // filter: feedback saturation
   {"oct",        0.0f,  0.05f, 1.2f, ACT_RELU,   5.0f,  200.0f, 0, 0, 0, 0},  // harmonic: octave up
   {"sub",        0.0f,  0.10f, 1.5f, ACT_RELU,  20.0f,  250.0f, 0, 0, 0, 0},  // harmonic: sub
+  {"grain",      0.0f,  0.10f, 1.2f, ACT_RELU,   2.0f,  150.0f, 0, 0, 0, 0},  // harmonic: grain grit / size
   {"fatigue",    0.0f,  0.15f, 1.5f, ACT_RELU,2500.0f, 3000.0f, 0, 0, 0, 0},  // slow: phrase-length tiredness
 };
 
 // ---- Connections (source -> neuron, weight; sign = polarity). Writable as w.<n> ----
 struct Conn { uint8_t src, dst; float w; };
-const int CONN_COUNT = 18;
+const int CONN_COUNT = 22;
 Conn conn[CONN_COUNT] = {
   {S_ATTACK,         N_HIT,      2.0f},   // 0  pick attack -> hit
   {S_ENV_SLOW,       N_SUSTAIN,  1.2f},   // 1  slow envelope -> sustain
@@ -536,11 +589,15 @@ Conn conn[CONN_COUNT] = {
   {S_FB_LEVEL,       N_FBSAT,    1.5f},   // 10 feedback level -> feedback saturation (closed loop)
   {S_ENV_HIGH,       N_OCT,      1.0f},   // 11 high band -> octave return
   {SRC_N(N_HIT),     N_OCT,      0.5f},   // 12 attacks -> octave return
-  {S_FF_CONF,        N_SUB,      1.0f},   // 13 tracking confidence -> sub return
-  {S_ENV_LOW,        N_SUB,      0.5f},   // 14 low band -> sub return
+  {S_FF_CONF,        N_SUB,      0.5f},   // 13 tracking confidence -> sub return
+  {S_ENV_LOW,        N_SUB,      1.0f},   // 14 low band -> sub return
   {SRC_N(N_HIT),     N_CUT,      0.6f},   // 15 attacks open the filter
   {S_FIRE_RATE,      N_FATIGUE,  1.5f},   // 16 spike firing -> fatigue (counts events, like rev 8)
   {S_ENV_SLOW,       N_FATIGUE,  0.3f},   // 17 sustained playing -> fatigue
+  {SRC_N(N_HIT),     N_GRAIN,    1.0f},   // 18 attacks -> short, gritty grains
+  {S_FIRE_RATE,      N_GRAIN,    1.0f},   // 19 heavy spiking -> grittier grains
+  {S_ATK_HIGH,       N_GRAIN,    0.5f},   // 20 high-band attacks -> grittier grains
+  {SRC_N(N_FATIGUE), N_GRAIN,   -0.8f},   // 21 tired -> long, smooth grains
 };
 volatile bool neuron_times_dirty = true;
 float sig[S_COUNT];
@@ -552,7 +609,7 @@ enum DestId {
   D_S1_GAIN, D_S1_TP, D_S1_TN, D_LOW_DRIVE, D_LOW_FOLD, D_LOW_BIAS, D_HIGH_DRIVE, D_HIGH_FOLD,
   D_HIGH_BIAS, D_OCT_RET, D_SUB_RET, D_SUB_DRIVE, D_FF_THR, D_LOW_W, D_HIGH_W, D_LADDER_G, D_RES,
   D_LADDER_DRIVE, D_FB_SAT, D_FB_VOICE, D_LEVEL, D_LEAK_L, D_LEAK_H, D_ACCENT,
-  D_SPIKE_LOW, D_SPIKE_HIGH, D_SPIKE_GAIN_L, D_SPIKE_GAIN_H,
+  D_SPIKE_LOW, D_SPIKE_HIGH, D_SPIKE_GAIN_L, D_SPIKE_GAIN_H, D_HG_G1, D_HG_G2,
   D_COUNT
 };
 Glide dest[D_COUNT];
@@ -667,41 +724,75 @@ struct Hemisphere {              // asymmetric clip + sine fold(s) + band voicin
   }
 };
 
+// ---- 2b High-gain band: two cascaded gain stages with interstage coupling (runs at 96 kHz) ----
+struct HighGainBand {
+  PoleFilter couple, smooth;
+  void Init(float couple_hz, float os_rate) {
+    couple.a = CoefFromHz(couple_hz, os_rate);
+    smooth.a = CoefFromHz(HG_SMOOTH_HZ, os_rate);
+  }
+  // second stage: cubic soft knee into a hard ceiling (diode-pair-like)
+  static inline float Knee(float x) {
+    if (x > 1.0f) return 1.0f;
+    if (x < -1.0f) return -1.0f;
+    return 1.5f * (x - x * x * x * (1.0f / 3.0f));
+  }
+  inline float Process(float x, float g1, float g2) {
+    float y = FastTanh(g1 * x + HG_ASYM) - FastTanh(HG_ASYM);          // stage 1, asymmetric
+    y = smooth.Lp(couple.Hp(y));                                       // interstage coupling
+    return Knee(g2 * y * (2.0f / 3.0f));                               // stage 2
+  }
+};
+
 struct NonlinearCore {
   PoleFilter tight;
   StateVarLp split;
   Oversampler os;
   Hemisphere low, high;
-  float itp = 1.0f, itn = 1.0f;
+  HighGainBand hg_low, hg_high;
+  float itp = 1.0f, itn = 1.0f, hg_low_scale = 0.5f;
   void Init() {
     const float os_rate = 2.0f * sample_rate;
     tight.SetHz(TIGHT_HZ);
     split.Set(XOVER_HZ, 0.7071f, os_rate);
     low.Init(1, true, LOW_POST_LP_HZ, os_rate);
     high.Init(2, false, HIGH_POST_HP_HZ, os_rate);
+    hg_low.Init(HG_LOW_COUPLE_HZ, os_rate);
+    hg_high.Init(HG_COUPLE_HZ, os_rate);
+    hg_low_scale = powf(10.0f, HG_LOW_DB * 0.05f);
   }
   // one 96 kHz step: first clipper, split, both hemispheres, weighted sum
   float sp_lo = 0.0f, sp_hi = 0.0f;               // spike values for this 96 kHz step
+  float sub = 0.0f, oct = 0.0f;                   // sub / octave for this 96 kHz step
   inline float Step(float x) {
     const Glide* d = dest;
     const float x1 = AsymClip(x, d[D_S1_TP].v, d[D_S1_TN].v, itp, itn);   // 1b
-    const float lo = split.Lp(x1), hi = x1 - lo;                                                        // 2
-    const float l = low.Process((lo + d[D_LEAK_L].v * hi) * d[D_LOW_DRIVE].v, d[D_LOW_FOLD].v, d[D_LOW_BIAS].v, sp_lo);
-    const float h = high.Process((hi + d[D_LEAK_H].v * lo) * d[D_HIGH_DRIVE].v, d[D_HIGH_FOLD].v, d[D_HIGH_BIAS].v, sp_hi);
+    const float lo0 = split.Lp(x1), hi0 = x1 - lo0;                                                     // 2
+    const float lo = hg_low.Process(lo0, d[D_HG_G1].v * hg_low_scale, d[D_HG_G2].v);                    // 2b
+    const float hi = hg_high.Process(hi0, d[D_HG_G1].v, d[D_HG_G2].v);
+    // The sub joins the low hemisphere BEFORE its clipper, so it is driven and clipped with
+    // the fuzz. The high hemisphere crossfades toward the octave signal (Octavia-style: the
+    // rectified octave itself gets fuzzed, so it is not swallowed by the fundamental).
+    const float m = d[D_OCT_RET].v;
+    const float hi_in = (hi + d[D_LEAK_H].v * lo) * (1.0f - m) + oct * m;
+    const float l = low.Process((lo + d[D_LEAK_L].v * hi + sub) * d[D_LOW_DRIVE].v, d[D_LOW_FOLD].v, d[D_LOW_BIAS].v, sp_lo);
+    const float h = high.Process(hi_in * d[D_HIGH_DRIVE].v, d[D_HIGH_FOLD].v, d[D_HIGH_BIAS].v, sp_hi);
     low.activity.Process(l); high.activity.Process(h);
     return d[D_LOW_W].v * l + d[D_HIGH_W].v * h;
   }
-  float prev_lo = 0.0f, prev_hi = 0.0f;
-  // spike_lo / spike_hi: this sample's spike-layer values (interpolated across the 2x steps)
-  float Process(float x, float gain, float spike_lo, float spike_hi) {
+  float prev_lo = 0.0f, prev_hi = 0.0f, prev_sub = 0.0f, prev_oct = 0.0f;
+  // spike_lo / spike_hi: spike-layer values; sub_in / oct_in: harmonic generators (already
+  // scaled by their return levels). All four are interpolated across the two 96 kHz steps.
+  float Process(float x, float gain, float spike_lo, float spike_hi, float sub_in, float oct_in) {
     float a, b;
     itp = 1.0f / dest[D_S1_TP].v; itn = 1.0f / dest[D_S1_TN].v;
     os.Up(tight.Hp(x) * gain, a, b);
     sp_lo = 0.5f * (prev_lo + spike_lo); sp_hi = 0.5f * (prev_hi + spike_hi);
+    sub = 0.5f * (prev_sub + sub_in); oct = 0.5f * (prev_oct + oct_in);
     const float ya = Step(a);
-    sp_lo = spike_lo; sp_hi = spike_hi;
+    sp_lo = spike_lo; sp_hi = spike_hi; sub = sub_in; oct = oct_in;
     const float yb = Step(b);
-    prev_lo = spike_lo; prev_hi = spike_hi;
+    prev_lo = spike_lo; prev_hi = spike_hi; prev_sub = sub_in; prev_oct = oct_in;
     return os.Down(ya, yb);
   }
 };
@@ -757,66 +848,147 @@ struct SpikeLayer {
   }
 };
 
-// ---- 5a Green Ringer: octave up from a conditioned high-band tap ----
-struct GreenRinger {
-  PoleFilter hp, lp, dc;
-  EnvFollower agc;
-  void Init() { hp.SetHz(GR_LO_HZ); lp.SetHz(GR_HI_HZ); dc.SetHz(30.0f); agc.Init(1.0f, GR_AGC_MS); }
-  float Process(float x, float drive) {
-    const float band = lp.Lp(hp.Hp(x));
-    const float e = agc.Process(band);
-    const float norm = band / (e + 0.01f * ENV_REF);           // level-normalised for the rectifier
-    const float oct = dc.Hp(fabsf(norm));                      // full-wave rectify = octave up
-    return FastTanh(oct * drive);
+// ---- 5 Grain octaves: two granular pitch shifters on a shared input history ----
+const int GRAIN_BUF = 8192;                      // ~170 ms at 48 kHz (power of two)
+float grain_buf[GRAIN_BUF];
+int grain_w = 0;
+
+inline float GrainRead(float delay) {            // linear interpolation, delay in samples (>= 1)
+  const float rp = (float)grain_w - delay;
+  const int i0 = (int)floorf(rp);
+  const float f = rp - (float)i0;
+  const float a = grain_buf[i0 & (GRAIN_BUF - 1)], b = grain_buf[(i0 + 1) & (GRAIN_BUF - 1)];
+  return a + f * (b - a);
+}
+// Tukey window: taper 0.5 = Hann (smooth), near 0 = square (gritty edges)
+inline float GrainWindow(float p, float taper) {
+  const float e = p < taper ? p : (p > 1.0f - taper ? 1.0f - p : -1.0f);
+  if (e < 0.0f) return 1.0f;
+  return 0.5f - 0.5f * FastSin2Pi(0.5f * e / taper + 0.25f);
+}
+
+uint32_t grain_rng = 22222u;                     // fixed seed: deterministic spray
+inline float GrainRand() { grain_rng = grain_rng * 1664525u + 1013904223u; return (float)(grain_rng >> 8) * (1.0f / 16777216.0f); }
+
+struct GrainShifter {
+  float ratio = 2.0f;                            // 2 = octave up, 0.5 = octave down
+  float len[2] = {960.0f, 960.0f}, t[2] = {0.0f, 480.0f}, d0[2] = {962.0f, 962.0f};
+  float tap[2] = {0.5f, 0.5f};                   // each grain keeps the window it started with
+  float next_len = 960.0f, taper = 0.5f, spray = 0.0f, scatter = 0.0f, period = 0.0f;
+  // grain length (samples), spray, phase scatter and window taper for the NEXT grains;
+  // period = 0 if untracked
+  void Shape(float length, float spray_amt, float scatter_amt, float window_taper, float tracked_period) {
+    next_len = length; spray = spray_amt; scatter = scatter_amt; taper = window_taper; period = tracked_period;
+  }
+  inline float Delay(int v) const { return d0[v] + (1.0f - ratio) * t[v]; }
+  float Process() {
+    float sum = 0.0f, wsum = 0.0f;
+    for (int v = 0; v < 2; v++) {
+      if (t[v] >= len[v]) {                      // grain ends: start a new one
+        t[v] -= len[v];
+        len[v] = next_len * (1.0f + spray * (GrainRand() - 0.5f));
+        tap[v] = taper;
+        // start far enough back that the read head never passes the write position
+        float start = ratio > 1.0f ? (ratio - 1.0f) * len[v] + 2.0f : 2.0f;
+        if (period > 0.0f) {                     // land in phase with the grain already playing
+          float diff = fmodf(Delay(1 - v) - start, period);
+          if (diff < 0.0f) diff += period;
+          start += diff + scatter * period * GrainRand();        // neuron-driven phase scatter = grit
+        }
+        d0[v] = start;
+      }
+      const float w = GrainWindow(t[v] / len[v], tap[v]);
+      sum += w * GrainRead(Delay(v));
+      wsum += w;
+      t[v] += 1.0f;
+    }
+    return sum / fmaxf(wsum, 0.5f);              // partial normalisation: square windows still bite
   }
 };
 
-// ---- 5b Flip-flop sub: hysteresis comparator + period validation + confidence fade ----
-struct FlipFlop {
-  StateVarLp tap; PoleFilter tap2, tone;
+struct GrainOctaves {
+  PoleFilter up_hp, up_lp, down_lp1, down_lp2, sub_tone;
+  GrainShifter up, down;
+  void Init() {
+    up_hp.SetHz(OCT_UP_LO_HZ); up_lp.SetHz(OCT_UP_HI_HZ);
+    down_lp1.SetHz(OCT_DOWN_HI_HZ); down_lp2.SetHz(OCT_DOWN_HI_HZ); sub_tone.SetHz(SUB_TONE_HZ);
+    up.ratio = 2.0f; down.ratio = 0.5f;
+    for (int i = 0; i < GRAIN_BUF; i++) grain_buf[i] = 0.0f;
+  }
+  // tick rate: tracked period (samples, 0 = untracked) and the grain neuron (0..1)
+  // Tracked: each grain READS a whole number of input periods, so overlapping grains stay in
+  // phase (up-shift reads 2x its length, down-shift 0.5x - hence an even period count there).
+  // Shrinking drops whole periods instead of scaling. Untracked: GRAIN_MS, scaled.
+  void Shape(int period, float grain) {
+    const float lo = GRAIN_MIN_MS * 0.001f * sample_rate, hi = GRAIN_MAX_MS * 0.001f * sample_rate;
+    const float shrink = Lerp(1.0f, GRAIN_SHRINK, grain);
+    const float taper = Lerp(GRAIN_TAPER_SMOOTH, GRAIN_TAPER_GRIT, grain);
+    float len_up, len_dn;
+    if (period > 0) {
+      const float p = (float)period;
+      int n_up = (int)(GRAIN_PERIODS * shrink + 0.5f);
+      if (n_up < 1) n_up = 1;
+      while (n_up > 1 && (float)n_up * p > hi) n_up--;
+      int n_dn = 2 * (int)(GRAIN_PERIODS * shrink * 0.5f + 0.5f);
+      if (n_dn < 2) n_dn = 2;
+      while (n_dn > 2 && (float)n_dn * p > hi) n_dn -= 2;
+      len_up = (float)n_up * p; len_dn = (float)n_dn * p;
+    } else {
+      len_up = len_dn = Clampf(GRAIN_MS * 0.001f * sample_rate * shrink, lo, hi);
+    }
+    up.Shape(len_up, GRAIN_SPRAY * grain, GRAIN_SCATTER * grain, taper, (float)period);
+    down.Shape(len_dn, GRAIN_SPRAY * grain, GRAIN_SCATTER * grain, taper, (float)period);
+  }
+  // audio rate: write the clean input, read both shifters
+  void Process(float x, float& oct_up, float& oct_down) {
+    grain_buf[grain_w & (GRAIN_BUF - 1)] = x;
+    grain_w++;
+    oct_up = up_lp.Lp(up_hp.Hp(up.Process()));
+    oct_down = sub_tone.Lp(down_lp2.Lp(down_lp1.Lp(down.Process())));
+  }
+};
+
+// ---- 5b Pitch tracker: hysteresis comparator + holdoff + period validation (sizes the grains) ----
+struct PitchTracker {
+  StateVarLp tap; PoleFilter tap2;
   EnvFollower env;
   bool armed = false;
-  float flip = 1.0f, conf = 0.0f, conf_s = 0.0f, conf_coef = 0.001f;
+  float conf = 0.0f, conf_s = 0.0f, conf_coef = 0.001f;
   int count = 0, last_period = 0, min_period = 100, max_period = 2000;
   void Init() {
-    tap.Set(FF_TAP_HZ, 0.6f, sample_rate); tap2.SetHz(FF_TAP_HZ); tone.SetHz(FF_TONE_HZ);
+    tap.Set(FF_TAP_HZ, 0.6f, sample_rate); tap2.SetHz(FF_TAP_HZ);
     env.Init(1.0f, 100.0f);
     min_period = (int)(sample_rate / FF_MAX_HZ);
     max_period = (int)(sample_rate / FF_MIN_HZ);
     conf_coef = CoefFromMs(FF_CONF_MS, sample_rate);
   }
-  float Process(float x, float thr_frac, float drive) {
+  // the tracked period (samples), or 0 when not confident
+  int Period() const { return (conf_s > 0.5f && last_period > 0) ? last_period : 0; }
+  void Process(float x, float thr_frac) {
     const float t = tap2.Lp(tap.Lp(x));
     const float e = env.Process(t);
     const float thr = fmaxf(FF_THR_FLOOR, thr_frac * e);
     count++;
-    if (!armed && t < -thr) armed = true;
-    if (!(armed && t > thr)) return Output(e, drive);
-    armed = false;                                             // rising crossing through the hysteresis band
-    if (last_period > 0 && (float)count < FF_HOLDOFF * (float)last_period) return Output(e, drive);  // refractory
-    {                                                          // period validation
-      const int period = count;
-      count = 0;
-      if (period >= min_period && period <= max_period) {
-        if (last_period > 0 && fabsf((float)(period - last_period)) <= FF_PERIOD_TOL * (float)last_period)
-          conf += FF_CONF_UP;
-        else
-          conf -= FF_CONF_DOWN;
-        last_period = period;
-      } else {
-        conf -= FF_CONF_DOWN;
-      }
-      conf = Clampf(conf, 0.0f, 1.0f);
-      flip = -flip;
-    }
-    return Output(e, drive);
-  }
-  inline float Output(float e, float drive) {
     if (count > max_period + max_period / 2) {                 // lost the note
       count = 0; last_period = 0; conf = fmaxf(0.0f, conf - FF_CONF_DOWN);
     }
     conf_s += conf_coef * (conf - conf_s);
-    return tone.Lp(FastTanh(flip * e * (1.0f / ENV_REF) * drive) * conf_s);
+    if (!armed && t < -thr) armed = true;
+    if (!(armed && t > thr)) return;
+    armed = false;                                             // rising crossing through the hysteresis band
+    if (last_period > 0 && (float)count < FF_HOLDOFF * (float)last_period) return;   // refractory
+    const int period = count;                                  // period validation
+    count = 0;
+    if (period >= min_period && period <= max_period) {
+      if (last_period > 0 && fabsf((float)(period - last_period)) <= FF_PERIOD_TOL * (float)last_period)
+        conf += FF_CONF_UP;
+      else
+        conf -= FF_CONF_DOWN;
+      last_period = period;
+    } else {
+      conf -= FF_CONF_DOWN;
+    }
+    conf = Clampf(conf, 0.0f, 1.0f);
   }
 };
 
@@ -904,6 +1076,41 @@ struct EegPopulation {
   }
 };
 
+// ---- 8a Output gate: input-keyed, hysteresis, hold, smooth open/close ----
+struct InputGate {
+  EnvFollower det;
+  float gain = 1.0f, atk = 0.1f, rel = 0.001f, floor_gain = 0.0f;
+  float noise = 0.0001f, rise = 1.0f;            // learned noise floor (linear peak)
+  float level = 0.0f, level_a = 0.001f;          // 300 ms smoothed detector level (no hum ripple)
+  int hold = 0, hold_len = 2880;
+  bool open = true;
+  void Init() {
+    det.Init(0.5f, 30.0f);
+    atk = CoefFromMs(GATE_ATTACK_MS, sample_rate); rel = CoefFromMs(GATE_RELEASE_MS, sample_rate);
+    hold_len = (int)(GATE_HOLD_MS * 0.001f * sample_rate);
+    floor_gain = DbToGain(GATE_FLOOR_DB);
+    rise = expf(logf(10.0f) / (GATE_LEARN_S * sample_rate));  // x10 (20 dB) per GATE_LEARN_S at most
+    noise = DbToGain(GATE_OPEN_DB);                            // start at the lowest threshold
+    level = noise; level_a = CoefFromMs(300.0f, sample_rate);
+  }
+  // x = clean input (DC-blocked); open_lin / close_lin = lowest thresholds; margin = learned-floor margin
+  float Process(float x, float open_lin, float close_lin, float margin) {
+    const float e = det.Process(x);
+    level += level_a * (e - level);
+    // noise floor (learned from the smoothed level): drops straight to any quieter reading,
+    // creeps up only while the input stays within 20 dB of it (playing never teaches it)
+    if (level < noise) noise = level;
+    else if (level < noise * 10.0f) noise = fminf(noise * rise, level);
+    const float open_thr = fmaxf(open_lin, noise * margin);
+    const float close_thr = fmaxf(close_lin, noise * fmaxf(margin * 0.63f, 1.41f));  // >= floor +3 dB
+    if (e > open_thr) { open = true; hold = hold_len; }
+    else if (e < close_thr) { if (hold > 0) hold--; else open = false; }
+    const float target = open ? 1.0f : floor_gain;
+    gain += (target > gain ? atk : rel) * (target - gain);
+    return gain;
+  }
+};
+
 // ---- 7/8 Output: DC block, level, limiter ----
 struct OutputStage {
   PoleFilter dc;
@@ -922,9 +1129,10 @@ InputStage input_stage;
 Sensors sensors;
 NonlinearCore core;
 SpikeLayer spikes;
-GreenRinger ringer;
-FlipFlop flipflop;
+GrainOctaves grains;
+PitchTracker tracker;
 Ladder ladder;
+InputGate gate;
 EegPopulation eeg;
 OutputStage output_stage;
 
@@ -941,6 +1149,7 @@ float VoiceTarget(float k)    { return param[P_FBV_GAIN_MAX] * k * k; }
 float LevelDbTarget(float k)  { return Lerp(LEVEL_MIN_DB, LEVEL_MAX_DB, k); }
 
 float rm_mix = 0.0f, rm_coef = 0.001f;
+float gate_open_lin = 0.001f, gate_close_lin = 0.0005f, gate_margin_lin = 3.16f;
 bool effect_on = true, fs1_holding = false;
 float fs1_held_ms = 0.0f, block_ms = 1.0f, rate_coef = 0.1f;
 int tick_pos = CTRL_TICK;
@@ -961,7 +1170,7 @@ void ControlTick() {
   sig[S_HEMI_LOW] = core.low.activity.env;
   sig[S_HEMI_HIGH] = core.high.activity.env;
   sig[S_FB_LEVEL] = fminf(1.0f, ladder.fb_env.env);
-  sig[S_FF_CONF] = flipflop.conf_s;
+  sig[S_FF_CONF] = tracker.conf_s;
   sig[S_EEG] = fminf(1.0f, eeg.agc.env);
   sig[S_EEG_HZ] = eeg.rate0;
   sig[S_FIRE_RATE] += rate_coef * (spikes.TakeRate(CTRL_TICK) - sig[S_FIRE_RATE]);
@@ -1007,20 +1216,24 @@ void ControlTick() {
   dest[D_LEAK_L].t = param[P_LOW_SHELF_LEAK];
   dest[D_LEAK_H].t = param[P_HIGH_SHELF_LEAK];
   dest[D_LOW_W].t = param[P_LOW_RETURN] * PathReturn(a2);
-  dest[D_HIGH_W].t = param[P_HIGH_RETURN] * PathReturn(a3);
+  dest[D_HIGH_W].t = param[P_HIGH_RETURN] * PathReturn(a3) * (1.0f + OCT_LIFT * dest[D_OCT_RET].t);
 
-  // 7 spike layer: membrane gain follows drive and path gain; fatigue thins it
+  // 7 spike layer: membrane gain follows drive and path gain; fatigue thins it; it fades out
+  //   as your playing falls toward the noise floor (presence), so decays don't sputter
   const float s1g = DbToGain(DriveDbTarget(a1));
-  dest[D_SPIKE_GAIN_L].t = param[P_SPIKE_GAIN] * s1g * DbToGain(PathDbTarget(a2)) * 0.1f;
-  dest[D_SPIKE_GAIN_H].t = param[P_SPIKE_GAIN] * s1g * DbToGain(PathDbTarget(a3)) * 0.1f;
-  const float spike_fat = 1.0f - FATIGUE_SPIKE * fat;
+  const float in_db = 20.0f * log10f(fmaxf(sig[S_ENV_SLOW] * ENV_REF, 1e-6f));   // slow envelope: no ripple
+  const float presence = Clampf((in_db - SPIKE_FADE_LO_DB) / (SPIKE_FADE_HI_DB - SPIKE_FADE_LO_DB), 0.0f, 1.0f);
+  dest[D_SPIKE_GAIN_L].t = param[P_SPIKE_GAIN] * s1g * DbToGain(PathDbTarget(a2)) * 0.1f * presence;
+  dest[D_SPIKE_GAIN_H].t = param[P_SPIKE_GAIN] * s1g * DbToGain(PathDbTarget(a3)) * 0.1f * presence;
+  const float spike_fat = (1.0f - FATIGUE_SPIKE * fat) * presence;
   dest[D_SPIKE_LOW].t = param[P_SPIKE_MIX_LOW] * spike_fat;
   dest[D_SPIKE_HIGH].t = param[P_SPIKE_MIX_HIGH] * spike_fat;
 
   // 5 harmonic returns: SW1 octave (amount = A3), SW2 sub (amount = A2)
-  dest[D_OCT_RET].t = sw_oct ? param[P_GR_RETURN] * a3 * neuron[N_OCT].out : 0.0f;
+  dest[D_OCT_RET].t = sw_oct ? param[P_GR_RETURN] * a3 * Clampf(OCT_GATE_SENS * neuron[N_OCT].out, 0.0f, 1.0f) : 0.0f;
   dest[D_SUB_RET].t = sw_sub ? param[P_FF_RETURN] * a2 * neuron[N_SUB].out : 0.0f;
   dest[D_SUB_DRIVE].t = param[P_FF_DRIVE] * (1.0f + 0.5f * neuron[N_SUB].out);
+  grains.Shape(tracker.Period(), neuron[N_GRAIN].out);
   dest[D_FF_THR].t = FF_THR_FRAC * (1.0f + FF_THR_NEURON * neuron[N_SUB].out);
 
   // 4 ladder: A4 is the floor, the cut neuron sweeps up from it; A5 resonance
@@ -1036,9 +1249,18 @@ void ControlTick() {
                                  Clampf((a5 - FBV_FREE_RUN) / (1.0f - FBV_FREE_RUN), 0.0f, 1.0f)); // free-runs at the top of A5
   dest[D_FB_VOICE].t = sw_voice ? fminf(FBV_GAIN_MAX, VoiceTarget(a5)) * voice_gate * (1.0f - FATIGUE_RES * fat) : 0.0f;
 
+  // 2b high-gain stage (sags with fatigue)
+  dest[D_HG_G1].t = DbToGain(param[P_HG_GAIN1_DB] + FATIGUE_HG_DB * fat);
+  dest[D_HG_G2].t = DbToGain(param[P_HG_GAIN2_DB] + FATIGUE_HG_DB * fat);
+
   // 6 EEG population: what each neuron listens to
   const float eeg_act[EEG_N] = {lo, hi, Clampf(0.7f * hit + 0.3f * sus, 0.0f, 1.0f), sig[S_FIRE_RATE]};
   eeg.Tick(eeg_act, fat);
+
+  // 8a gate thresholds (live-writable)
+  gate_open_lin = DbToGain(param[P_GATE_OPEN_DB]);
+  gate_close_lin = DbToGain(fminf(param[P_GATE_OPEN_DB] - 1.0f, param[P_GATE_OPEN_DB] + GATE_CLOSE_DB - GATE_OPEN_DB));
+  gate_margin_lin = DbToGain(GATE_MARGIN_DB);
 
   // 8 A6 level
   eff_level_db = LevelDbTarget(a6);
@@ -1066,7 +1288,8 @@ void AudioCallback(float** in, float** out, size_t size) {
   terrarium.Process();
   Footswitch1();
   const float rm_target = terrarium.FootswitchPressed(FOOTSWITCH_2) ? 1.0f : 0.0f;
-  terrarium.SetLed(LED_2, rm_target > 0.5f && effect_on);
+  // LED_2: lit while the gate is open (shows whether it closes on your rig); FS2 held = always lit
+  terrarium.SetLed(LED_2, effect_on && (rm_target > 0.5f || gate.open));
 
   for (size_t i = 0; i < size; i++) {
     const float dry = in[0][i];
@@ -1078,14 +1301,18 @@ void AudioCallback(float** in, float** out, size_t size) {
 
     float sp_lo, sp_hi;
     spikes.Process(x, sp_lo, sp_hi);                                           // 7 spike layer
-    float y = core.Process(x, dest[D_S1_GAIN].v, sp_lo, sp_hi) * dest[D_ACCENT].v;          // 1b-2 core (2x) + attack accent
-    y += dest[D_LOW_W].v * dest[D_SUB_RET].v * flipflop.Process(x, dest[D_FF_THR].v, dest[D_SUB_DRIVE].v);  // 5b sub
-    y += dest[D_HIGH_W].v * dest[D_OCT_RET].v * ringer.Process(x, param[P_GR_DRIVE]);                      // 5a octave
+    tracker.Process(x, dest[D_FF_THR].v);                                              // 5b pitch tracker
+    float g_up, g_down;
+    grains.Process(x, g_up, g_down);                                                   // 5 grain octaves
+    const float sub = dest[D_SUB_RET].v * FastTanh(g_down * dest[D_S1_GAIN].v * dest[D_SUB_DRIVE].v);
+    const float oct = GR_LEVEL * FastTanh(g_up * dest[D_S1_GAIN].v * param[P_GR_DRIVE]);
+    float y = core.Process(x, dest[D_S1_GAIN].v, sp_lo, sp_hi, sub, oct) * dest[D_ACCENT].v;  // 1b-2 core (2x) + accent
     y = ladder.Process(y, dest[D_LADDER_G].v, dest[D_RES].v, dest[D_LADDER_DRIVE].v,
                        dest[D_FB_SAT].v, dest[D_FB_VOICE].v);                  // 4 ladder
     rm_mix += rm_coef * (rm_target - rm_mix);
     const float carrier = eeg.Process(fabsf(spikes.low.train) + fabsf(spikes.high.train));  // 6 EEG readout
     y += rm_mix * param[P_EEG_WET] * (y * carrier * EEG_MAKEUP - y);           // 6 EEG ring mod
+    y *= gate.Process(x, gate_open_lin, gate_close_lin, gate_margin_lin);      // 8a input-keyed gate
     y = output_stage.Process(y, dest[D_LEVEL].v);                              // 7/8 output
     out[0][i] = terrarium.Output(dry, y);                                      // FS1 bypass crossfade
     out[1][i] = out[0][i];
@@ -1182,16 +1409,17 @@ void setup() {
   input_stage.Init();
   sensors.Init();
   core.Init();
+  gate.Init();
   spikes.Init();
   eeg.Init();
-  ringer.Init();
-  flipflop.Init();
+  grains.Init();
+  tracker.Init();
   ladder.Init();
   output_stage.Init();
 
   ControlTick();                                  // start every destination at its target
   for (int d = 0; d < D_COUNT; d++) dest[d].Reset(dest[d].t);
-  for (int i = 0; i < (int)(0.5f * sample_rate); i++) core.Process(0.0f, dest[D_S1_GAIN].v, 0.0f, 0.0f);   // settle DC blocks
+  for (int i = 0; i < (int)(0.5f * sample_rate); i++) core.Process(0.0f, dest[D_S1_GAIN].v, 0.0f, 0.0f, 0.0f, 0.0f);   // settle DC blocks
   tick_pos = 0;
   if (ENABLE_SERIAL_MAP) Serial.begin(115200);
 
