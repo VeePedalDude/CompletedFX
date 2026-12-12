@@ -17,6 +17,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [CemeteryVerb](Reverb/CemeteryVerb/) | A cemetery impulse response rebuilt as an algorithmic reverb, with a grain cloud, Shimmer, Freeze, Infinite and a ouija-board modulation engine |
 | [SaturnVerb](Reverb/SaturnVerb/) | A Sega Saturn sound chip (SCSP) DSP emulator running eight reverb programs, from ROOM to ECHO-VERB, with LO-FI, Duck, a feedback loop, Freeze, Infinite and a Saturn-themed boost |
 | [Tesseract](Reverb/Tesseract/) | A reverb built from a turning four-dimensional hypercube, with a Rate knob, octave-up and reverse grains, Shimmer, colour and dynamics that move with the shape, Freeze with its own echo, and an Infinite delay |
+| [Pseudosphere](Reverb/Pseudosphere/) | A reverb set on the impossible hyperbolic horn, whose circles ring as tuned resonators in octaves or fifths, climb forever and follow your note, with a geometry-steered tone control, colour and dynamics, Freeze with its own echo, and an Infinite delay |
 
 ## Delay
 
