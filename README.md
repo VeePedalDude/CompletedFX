@@ -20,6 +20,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [Pseudosphere](Reverb/Pseudosphere/) | A reverb set on the impossible hyperbolic horn, whose circles ring as tuned resonators in octaves or fifths, climb forever and follow your note, with a geometry-steered tone control, colour and dynamics, Freeze with its own echo, and an Infinite delay |
 | [Rank48](Reverb/Rank48/) | Two rooms that multiply each other through the new 48-multiplication matrix algorithms, with Product and Ghost knobs, seven scrollable algorithms, Spin, Orbit, a Drift/Ring carrier, colour that follows the math, Freeze with its own echo, and an Infinite delay |
 | [Ghost Doppler](Reverb/GhostDoppler/) | A room whose walls move, so every echo bends in pitch, with Breathe/Sway, Push (your playing shoves the walls), five scrollable room shapes, early reflections, colour that follows the room, Freeze with its own echo, and an Infinite delay |
+| [HelixVerb](Reverb/HelixVerb/) | A granular reverb read from DNA: two looping strands keep turning, recolouring and regraining the tail, with a grain cloud at unity or +1 octave, Replication back into the reverb and a Recycling loop |
 
 ## Delay
 
