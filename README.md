@@ -66,5 +66,6 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [NES Grain Shimmer](Experimental/NESGrainShimmer/) | Three-voice grain shimmer (octave down, fifth, two octaves up) through console-style saturation, with a parallel sub and octave up, a violin-bow swell for string-machine pads and a hold-to-capture Freeze loop |
 | [Ghost Box](Experimental/GhostBox/) | A voice that babbles in your guitar's static, sung or whispered, with a second voice that answers, backwards speech, an old AM radio that drifts as the pedal warms up, a two-way radio, Freeze, Possess and a pre boost that heats up with the pedal |
 | [Stadium](Experimental/Stadium/) | A crowd that sings your riff back, drunk or sober, and gets louder as it learns the tune, with four chants, claps, cheers, a stadium PA with echoes, crowd and PA feedback, an Encore footswitch and a pre boost that heats up with the pedal |
+| [Golers Verb](Experimental/GolersVerb/) | A reverb made of laser speckle with code written in its tail, spelled from what you play, with falling rain, octave shimmer, feedback, a Freeze and Breakthrough footswitch and a pre boost that heats up with the pedal |
 
 Questions or ideas: veepedaldude@gmail.com
