@@ -2,6 +2,8 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
+**The road to 100 effects:** `██████░░░░░░░░░░░░░░` **29 / 100**
+
 Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
 
 - `Name.ino`: the sketch, for the Arduino IDE + DaisyDuino
