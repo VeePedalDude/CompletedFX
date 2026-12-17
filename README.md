@@ -42,6 +42,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [Dying Light](Modulation/DyingLight/) | Spectral flanger: 16 FFT zones, each comb swept by its own firefly oscillator. Coupling pulls the swarm from free shimmer into one locked jet, with a pulse-coupled Flash mode, Phase mode, Pitch lock, Scatter and a drive that breathes with the flock |
 | [SaturnMod](Modulation/SaturnMod/) | The Sega Saturn sound chip (SCSP) from SaturnVerb running nine modulation programs: chorus, flanger, vibrato, phaser, tremolo, harmonic trem, ring mod, rotary and detune, with seven scrollable LFO shapes, tap tempo, a rate ramp and a Saturn-themed boost |
 | [ZETA](Modulation/ZETA/) | Riemann-zeta modulation engine: one engine driving chorus, phaser, tremolo and a coloured resonant filter, from plain sine motion to never-repeating complexity, with a drive that breathes with it and an audio-rate layer on FS2 |
+| [Murmuration](Modulation/Murmuration/) | A 128-voice chorus whose voices can flock, from a shimmering crowd to one great turning sweep, with sections, waves, late arrivals, a Freeze and Scatter footswitch and a pre boost that heats up with the pedal |
 
 ## Saturation
 
