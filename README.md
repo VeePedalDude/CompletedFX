@@ -2,7 +2,7 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-**The road to 100 effects:** `██████░░░░░░░░░░░░░░` **31 / 100**
+**The road to 100 effects:** `██████░░░░░░░░░░░░░░` **32 / 100**
 
 Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
 
@@ -31,6 +31,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 |---|---|
 | [CemeteryDelay](Delay/CemeteryDelay/) | Bold delay with the cemetery IR's echo pattern on a Busy knob, plus a grain delay that smears from a clean echo into a cloud, with pitch modes and four routings between the two |
 | [Musica Mundana](Delay/MusicaMundana/) | A delay whose repeats bloom into a chorus that widens with every echo, with a golden second line, three grain delays (smooth, scattered, sliced) with pitch and reverse, freeze, a purge footswitch and a layer of sacred numbers underneath |
+| [Dragon Curve](Delay/DragonCurve/) | A fractal delay: a dragon curve walks itself across your repeats, choosing taps, fifths, octaves and backwards grains with every turn, plus a resonant body, a violin swell and a geometry hold |
 
 ## Modulation
 
