@@ -2,7 +2,7 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-**The road to 100 effects:** `███████░░░░░░░░░░░░░` **37 / 100**
+**The road to 100 effects:** `████████░░░░░░░░░░░░` **38 / 100**
 
 Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `Pitch/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
 
@@ -35,6 +35,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [Musica Mundana](Delay/MusicaMundana/) | A delay whose repeats bloom into a chorus that widens with every echo, with a golden second line, three grain delays (smooth, scattered, sliced) with pitch and reverse, freeze, a purge footswitch and a layer of sacred numbers underneath |
 | [Sierpinski](Delay/Sierpinski/) | A fractal delay: the repeats are sliced and dealt across three taps by a Sierpinski curve, whose turns pitch them, reverse them and fold the sound going in, with semitone quantize, deep grains and a hold footswitch |
 | [Dragon Curve](Delay/DragonCurve/) | A fractal delay: a dragon curve walks itself across your repeats, choosing taps, fifths, octaves and backwards grains with every turn, plus a resonant body, a violin swell and a geometry hold |
+| [Echolocation](Delay/Echolocation/) | Your guitar as sonar: echoes off a target, the surface and the seabed with real travel times through sea water, a thermocline, a ringing metal seabed, a saturated repeater, an old receiver, and a footswitch that pings out your last notes |
 
 ## Modulation
 
