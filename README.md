@@ -2,7 +2,7 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-**The road to 100 effects:** `███████░░░░░░░░░░░░░` **35 / 100**
+**The road to 100 effects:** `███████░░░░░░░░░░░░░` **36 / 100**
 
 Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
 
@@ -25,6 +25,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [HelixVerb](Reverb/HelixVerb/) | A granular reverb read from DNA: two looping strands keep turning, recolouring and regraining the tail, with a grain cloud at unity or +1 octave, Replication back into the reverb and a Recycling loop |
 | [PS1 Void Reverb](Reverb/PS1VoidReverb/) | The PlayStation's own reverb fed by two grain delays, with a shimmer, two feedback paths, a driven core tone, dirt on the tail, a pre boost that heats up with the pedal, and something in there that reacts to your playing |
 | [Grandfather](Reverb/Grandfather/) | An early-digital rack in a pedal: five rooms from a small room to a cosmic wash, a dark single-repeat delay, freeze, and the whole signal through 12-bit converters, brick-wall filters and analog stages of the time |
+| [Tristram](Reverb/Tristram/) | Dark rhythmic echoes walking into a huge stone room, with a mid-90s soundcard switch, a detuned double, freeze, and an infinite mode that keeps stacking what you play |
 
 ## Delay
 
