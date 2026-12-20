@@ -2,7 +2,7 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-**The road to 100 effects:** `███████░░░░░░░░░░░░░` **33 / 100**
+**The road to 100 effects:** `███████░░░░░░░░░░░░░` **34 / 100**
 
 Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
 
@@ -49,6 +49,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [ZETA](Modulation/ZETA/) | Riemann-zeta modulation engine: one engine driving chorus, phaser, tremolo and a coloured resonant filter, from plain sine motion to never-repeating complexity, with a drive that breathes with it and an audio-rate layer on FS2 |
 | [Murmuration](Modulation/Murmuration/) | A 128-voice chorus whose voices can flock, from a shimmering crowd to one great turning sweep, with sections, waves, late arrivals, a Freeze and Scatter footswitch and a pre boost that heats up with the pedal |
 | [QRS Trem](Modulation/QRSTrem/) | A tremolo that beats like a heart, with a breath underneath, thumps that follow your picking, reversed snippets, a stethoscope tone and a lub-dub drum kit that the guitar ducks under |
+| [Polymeter Funeral Gate](Modulation/FuneralGate/) | A tremolo that plays two meters at once on one beat: each beat opens the gate, downbeats hit hardest, and the phrase hits and strobes when both meters land together. Smooth to chopper feel, six meter pairs on a footswitch |
 
 ## Saturation
 
