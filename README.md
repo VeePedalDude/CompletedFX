@@ -2,9 +2,9 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-**The road to 100 effects:** `███████░░░░░░░░░░░░░` **36 / 100**
+**The road to 100 effects:** `███████░░░░░░░░░░░░░` **37 / 100**
 
-Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
+Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `Pitch/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
 
 - `Name.ino`: the sketch, for the Arduino IDE + DaisyDuino
 - `Name.txt`: a plain-text copy of the sketch
@@ -59,6 +59,12 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 |---|---|
 | [Parasite Distortion](Saturation/ParasiteDistortion/) | Gated square-wave fuzz with octave down/up, a parallel wavefolder and three grain voices that stack free intervals or chord shapes around your note, through a SID-style filter and a 6-bit console DAC, with a five-target LFO |
 | [Neuron Fuzz](Saturation/NeuronFuzz/) | Extreme asymmetric fuzz with stacked wavefolders, run by a small nervous system that listens to your playing and tires over a hard passage, with a resonant ladder filter, octave up, tracked sub, a feedback voice and an EEG ring modulator |
+
+## Pitch
+
+| Effect | What it is |
+|---|---|
+| [Numbers Station](Pitch/NumbersStation/) | Your guitar broadcast and caught on an old shortwave receiver: tune it in on AM or single sideband, with a fading, smearing sky, a long path round the planet, AGC pumping, static and neighbouring stations, and a footswitch that loses the signal |
 
 ## Guitar synths
 
