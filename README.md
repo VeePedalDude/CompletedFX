@@ -2,7 +2,7 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-**The road to 100 effects:** `████████░░░░░░░░░░░░` **40 / 100**
+**The road to 100 effects:** `████████░░░░░░░░░░░░` **41 / 100**
 
 Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `Pitch/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
 
@@ -86,5 +86,6 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [Ghost Box](Experimental/GhostBox/) | A voice that babbles in your guitar's static, sung or whispered, with a second voice that answers, backwards speech, an old AM radio that drifts as the pedal warms up, a two-way radio, Freeze, Possess and a pre boost that heats up with the pedal |
 | [Stadium](Experimental/Stadium/) | A crowd that sings your riff back, drunk or sober, and gets louder as it learns the tune, with four chants, claps, cheers, a stadium PA with echoes, crowd and PA feedback, an Encore footswitch and a pre boost that heats up with the pedal |
 | [Golers Verb](Experimental/GolersVerb/) | A reverb made of laser speckle with code written in its tail, spelled from what you play, with falling rain, octave shimmer, feedback, a Freeze and Breakthrough footswitch and a pre boost that heats up with the pedal |
+| [Calabi](Experimental/Calabi/) | A spectral memory: your playing is written onto five sheets of a winding surface and read back folded, swapped, smeared or upside down, with freeze |
 
 Questions or ideas: veepedaldude@gmail.com
