@@ -2,7 +2,7 @@
 
 Finished Daisy Seed effects by VeePedalDude. They're free and open source, shared with the DIY pedal community.
 
-**The road to 100 effects:** `████████░░░░░░░░░░░░` **39 / 100**
+**The road to 100 effects:** `████████░░░░░░░░░░░░` **40 / 100**
 
 Effects are grouped by category (`Reverb/`, `Delay/`, `Modulation/`, `Pitch/`, `GuitarSynth/`, `Saturation/`, `Experimental/` and so on), and each effect gets its own folder:
 
@@ -27,6 +27,7 @@ Unless a folder says otherwise, the target is the PedalPCB Terrarium.
 | [Grandfather](Reverb/Grandfather/) | An early-digital rack in a pedal: five rooms from a small room to a cosmic wash, a dark single-repeat delay, freeze, and the whole signal through 12-bit converters, brick-wall filters and analog stages of the time |
 | [Tristram](Reverb/Tristram/) | Dark rhythmic echoes walking into a huge stone room, with a mid-90s soundcard switch, a detuned double, freeze, and an infinite mode that keeps stacking what you play |
 | [Menger](Reverb/Menger/) | A reverb inside a breathing stone Menger sponge: four levels of tunnels, walls that stretch and ripple, a stone body that rings along, freeze and infinite |
+| [Poincare](Reverb/Poincare/) | A reverb with no walls: sound goes all the way around a closed universe and comes back from every direction, with a 3-sphere switch, dispersion, an orbiting listener, a breathing universe, freeze and infinite |
 
 ## Delay
 
